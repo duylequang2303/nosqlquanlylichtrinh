@@ -1,0 +1,91 @@
+
+===== Mongo export 3 collection =====
+2026-12-11T13:02:04.882+0700	connected to: mongodb://localhost/
+2026-12-11T13:02:04.884+0700	exported 5 records
+2026-12-11T13:02:04.918+0700	connected to: mongodb://localhost/
+2026-12-11T13:02:04.919+0700	exported 8 records
+2026-12-11T13:02:04.954+0700	connected to: mongodb://localhost/
+2026-12-11T13:02:04.956+0700	exported 1 record
+total 16K
+-rw-rw-r-- 1 duyle duyle 4,7K Thg 12 11 13:02 events.json
+-rw-rw-r-- 1 duyle duyle  413 Thg 12 11 13:02 notes.json
+-rw-rw-r-- 1 duyle duyle 2,2K Thg 12 11 13:02 users.json
+
+===== Mongo import users (upsert) =====
+2026-12-11T13:02:05.021+0700	connected to: mongodb://localhost/
+2026-12-11T13:02:05.023+0700	0 document(s) imported successfully. 0 document(s) failed to import.
+
+===== Mongo dem lai users =====
+5
+
+===== Redis DEBUG RELOAD va DBSIZE =====
+ERR DEBUG command not allowed. If the enable-debug-command option is set to "local", you can run it from a local connection, otherwise you need to set this option in the configuration file, and then restart the server.
+
+15
+
+===== Cassandra COPY TO 4 bang =====
+Using 7 child processes
+
+Starting copy of schedule_reminder.activity_logs with columns [user_id, year_month, event_time, action, metadata, target_id].
+Processed: 148 rows; Rate:    1415 rows/s; Avg. rate:    1415 rows/s
+148 rows exported to 1 files in 0.117 seconds.
+Using 7 child processes
+
+Starting copy of schedule_reminder.activity_by_action with columns [user_id, action, year_month, event_time, metadata, target_id].
+Processed: 149 rows; Rate:    1839 rows/s; Avg. rate:    1839 rows/s
+149 rows exported to 1 files in 0.090 seconds.
+Using 7 child processes
+
+Starting copy of schedule_reminder.login_logs with columns [user_id, login_date, event_time, device, ip, success].
+Processed: 22 rows; Rate:     214 rows/s; Avg. rate:     214 rows/s
+22 rows exported to 1 files in 0.116 seconds.
+Using 7 child processes
+
+Starting copy of schedule_reminder.daily_activity_stats with columns [user_id, day, action, total].
+Processed: 35 rows; Rate:     429 rows/s; Avg. rate:     428 rows/s
+35 rows exported to 1 files in 0.092 seconds.
+total 40K
+-rw-r--r-- 1 duyle duyle  14K Thg 12 11 13:02 activity_by_action.csv
+-rw-r--r-- 1 duyle duyle  14K Thg 12 11 13:02 activity_logs.csv
+-rw-r--r-- 1 duyle duyle 1,6K Thg 12 11 13:02 daily_activity_stats.csv
+-rw-r--r-- 1 duyle duyle 1,9K Thg 12 11 13:02 login_logs.csv
+
+===== Cassandra COPY FROM login_logs va dem lai =====
+Using 7 child processes
+
+Starting copy of schedule_reminder.login_logs with columns [user_id, login_date, event_time, device, ip, success].
+Processed: 22 rows; Rate:      75 rows/s; Avg. rate:      75 rows/sProcessed: 22 rows; Rate:      37 rows/s; Avg. rate:      56 rows/s
+22 rows imported from 1 files in 0.395 seconds (0 skipped).
+
+ count
+-------
+    22
+
+(1 rows)
+
+Warnings :
+Aggregation query used without partition key
+
+
+===== Neo4j APOC export =====
+file, batches, source, format, nodes, relationships, properties, time, rows, batchSize, cypherStatements, nodeStatements, relationshipStatements, schemaStatements, cleanupStatements
+"neo4j.cypher", 1, "database: nodes(19), rels(28)", "cypher", 19, 28, 45, 52, 47, 20000, NULL, NULL, NULL, NULL, NULL
+-rw-r--r-- 1 duyle duyle 5,1K Thg 12 11 13:02 backups/neo4j/export-20261211-130020/neo4j.cypher
+
+===== Mongo import users (merge) =====
+2026-12-11T13:02:58.736+0700	connected to: mongodb://localhost/
+2026-12-11T13:02:58.738+0700	0 document(s) imported successfully. 0 document(s) failed to import.
+
+===== Redis restart de nap lai RDB =====
+15
+
+===== Neo4j load dump va dem lai =====
+Files: 39/40, data: 99.0%
+Files: 39/40, data: 99.6%
+Files: 40/40, data: 100.0%
+Files: 40/40, data: 100.0%
+Done: 40 files, 258.1MiB processed in 0.258 seconds.
+nodes
+19
+rels
+28

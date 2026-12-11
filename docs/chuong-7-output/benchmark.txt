@@ -1,0 +1,26 @@
+BENCHMARK CHUONG 7 - 2026-12-11T14:20:00
+Backend: http://127.0.0.1:3001
+
+[A] Doc danh sach su kien
+Mongo (cache trong): n=20, avg=11.49ms, p95=13.58ms, min=8.56ms, max=13.60ms
+Redis cache (cache trung): n=20, avg=6.68ms, p95=8.71ms, min=4.53ms, max=9.12ms
+
+[B] Loc su kien tren 3.000 ban ghi
+Co index userId_1_startAt_1: n=20, avg=0.40ms, p95=1.00ms, min=0.00ms, max=2.00ms
+Khong index (hint natural): n=20, avg=2.20ms, p95=3.00ms, min=2.00ms, max=4.00ms
+Document doc duoc: co index=125, khong index=3008
+
+[C] Goi y su kien: Neo4j vs Mongo $lookup
+Neo4j (2 buoc): n=20, avg=6.56ms, p95=8.62ms, min=4.72ms, max=9.36ms
+Mongo $lookup + unwind + group: n=20, avg=2.40ms, p95=3.74ms, min=1.68ms, max=4.04ms
+
+[D] Ghi 20 su kien
+API 4 CSDL: n=20, avg=62.88ms, p95=100.20ms, min=49.85ms, max=102.82ms
+Chi Mongo: n=20, avg=0.48ms, p95=0.91ms, min=0.29ms, max=1.70ms
+API 4 CSDL: tong=1257.59 ms
+Chi Mongo: tong=9.58 ms
+
+[E] Doc 50 dong Cassandra
+Theo partition key: n=20, avg=2.80ms, p95=4.20ms, min=1.86ms, max=4.29ms
+Quet toan bang: n=20, avg=3.22ms, p95=4.86ms, min=2.15ms, max=5.64ms
+

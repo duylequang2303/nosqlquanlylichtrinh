@@ -1,0 +1,49 @@
+===== Phien ban =====
+MongoDB: db version v7.0.48
+mongosh: 2.14.3
+Redis: Redis server v=7.4.12 sha=00000000:0 malloc=jemalloc-5.3.0 bits=64 build=97c9b7ac751c8f00
+Cassandra: ReleaseVersion: 4.1.12
+cqlsh: cqlsh 6.1.0
+Neo4j: 5.26.32
+Cypher-Shell: Cypher-Shell 5.26.32
+
+===== Cong =====
+sr_neo4j 0.0.0.0:7474->7474/tcp, [::]:7474->7474/tcp, 7473/tcp, 0.0.0.0:7687->7687/tcp, [::]:7687->7687/tcp
+sr_redis 0.0.0.0:6379->6379/tcp, [::]:6379->6379/tcp
+sr_cassandra 7000-7001/tcp, 7199/tcp, 9160/tcp, 0.0.0.0:9042->9042/tcp, [::]:9042->9042/tcp
+sr_mongodb 0.0.0.0:27017->27017/tcp, [::]:27017->27017/tcp
+
+===== Mongo =====
+{
+  users: 5,
+  events: 8,
+  notes: 1
+}
+
+===== Redis =====
+15
+session:*=14
+otp:*=0
+cache:events:*=0
+cache:user:*=0
+reminders:due=0
+reminder:payload:*=0
+leaderboard:productivity=1
+lock:job:*=0
+
+===== Cassandra =====
+activity_logs=   148
+activity_by_action=   149
+login_logs=    22
+daily_activity_stats=    35
+
+===== Neo4j =====
+label, c
+["Event"], 8
+["Tag"], 6
+["User"], 5
+rel, c
+"CREATED", 8
+"FOLLOWS", 3
+"INTERESTED_IN", 6
+"TAGGED_WITH", 11

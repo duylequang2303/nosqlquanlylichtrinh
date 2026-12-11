@@ -1,0 +1,389 @@
+{
+ "entries": [
+  {
+   "level": 1,
+   "text": "CHƯƠNG 1. TỔNG QUAN ĐỀ TÀI",
+   "page": 1
+  },
+  {
+   "level": 2,
+   "text": "1.1. Lý do chọn đề tài",
+   "page": 1
+  },
+  {
+   "level": 2,
+   "text": "1.2. Mục tiêu của đồ án",
+   "page": 1
+  },
+  {
+   "level": 2,
+   "text": "1.3. Phạm vi của đồ án",
+   "page": 2
+  },
+  {
+   "level": 2,
+   "text": "1.4. Đối tượng sử dụng",
+   "page": 2
+  },
+  {
+   "level": 2,
+   "text": "1.5. Phương pháp thực hiện",
+   "page": 2
+  },
+  {
+   "level": 2,
+   "text": "1.6. Bố cục báo cáo",
+   "page": 3
+  },
+  {
+   "level": 1,
+   "text": "CHƯƠNG 2. CƠ SỞ LÝ THUYẾT",
+   "page": 4
+  },
+  {
+   "level": 2,
+   "text": "2.1. Khái niệm cơ sở dữ liệu NoSQL",
+   "page": 4
+  },
+  {
+   "level": 2,
+   "text": "2.2. Định lý CAP và mô hình BASE",
+   "page": 4
+  },
+  {
+   "level": 2,
+   "text": "2.3. Bốn mô hình dữ liệu NoSQL",
+   "page": 5
+  },
+  {
+   "level": 3,
+   "text": "2.3.1. Mô hình tài liệu (document)",
+   "page": 5
+  },
+  {
+   "level": 3,
+   "text": "2.3.2. Mô hình khoá – giá trị (key-value)",
+   "page": 5
+  },
+  {
+   "level": 3,
+   "text": "2.3.3. Mô hình họ cột (column-family)",
+   "page": 5
+  },
+  {
+   "level": 3,
+   "text": "2.3.4. Mô hình đồ thị (graph)",
+   "page": 5
+  },
+  {
+   "level": 2,
+   "text": "2.4. Polyglot persistence",
+   "page": 6
+  },
+  {
+   "level": 2,
+   "text": "2.5. Bốn hệ quản trị cơ sở dữ liệu được lựa chọn",
+   "page": 7
+  },
+  {
+   "level": 3,
+   "text": "2.5.1. MongoDB",
+   "page": 7
+  },
+  {
+   "level": 3,
+   "text": "2.5.2. Redis",
+   "page": 7
+  },
+  {
+   "level": 3,
+   "text": "2.5.3. Cassandra",
+   "page": 7
+  },
+  {
+   "level": 3,
+   "text": "2.5.4. Neo4j",
+   "page": 7
+  },
+  {
+   "level": 2,
+   "text": "2.6. Tiêu chí lựa chọn hệ quản trị cho từng loại dữ liệu",
+   "page": 8
+  },
+  {
+   "level": 1,
+   "text": "CHƯƠNG 3. PHÂN TÍCH VÀ THIẾT KẾ HỆ THỐNG",
+   "page": 9
+  },
+  {
+   "level": 2,
+   "text": "3.1. Yêu cầu chức năng",
+   "page": 9
+  },
+  {
+   "level": 2,
+   "text": "3.2. Yêu cầu phi chức năng",
+   "page": 9
+  },
+  {
+   "level": 2,
+   "text": "3.3. Actor và use case",
+   "page": 10
+  },
+  {
+   "level": 2,
+   "text": "3.4. Kiến trúc tổng thể",
+   "page": 10
+  },
+  {
+   "level": 2,
+   "text": "3.5. Thiết kế dữ liệu trên MongoDB",
+   "page": 11
+  },
+  {
+   "level": 3,
+   "text": "3.5.1. Bộ sưu tập users",
+   "page": 11
+  },
+  {
+   "level": 3,
+   "text": "3.5.2. Bộ sưu tập events",
+   "page": 12
+  },
+  {
+   "level": 3,
+   "text": "3.5.3. Bộ sưu tập notes",
+   "page": 12
+  },
+  {
+   "level": 3,
+   "text": "3.5.4. Chỉ mục và lý do",
+   "page": 13
+  },
+  {
+   "level": 3,
+   "text": "3.5.5. Quyết định nhúng hay tham chiếu",
+   "page": 13
+  },
+  {
+   "level": 2,
+   "text": "3.6. Thiết kế dữ liệu trên Redis",
+   "page": 13
+  },
+  {
+   "level": 2,
+   "text": "3.7. Thiết kế dữ liệu trên Cassandra",
+   "page": 14
+  },
+  {
+   "level": 3,
+   "text": "3.7.1. Lựa chọn khoá phân vùng",
+   "page": 14
+  },
+  {
+   "level": 3,
+   "text": "3.7.2. Các bảng",
+   "page": 15
+  },
+  {
+   "level": 2,
+   "text": "3.8. Thiết kế dữ liệu trên Neo4j",
+   "page": 16
+  },
+  {
+   "level": 2,
+   "text": "3.9. Ánh xạ chức năng sang cơ sở dữ liệu",
+   "page": 18
+  },
+  {
+   "level": 2,
+   "text": "3.10. Thiết kế API",
+   "page": 18
+  },
+  {
+   "level": 2,
+   "text": "3.11. Các luồng xử lý tiêu biểu",
+   "page": 19
+  },
+  {
+   "level": 3,
+   "text": "3.11.1. Luồng tạo sự kiện",
+   "page": 19
+  },
+  {
+   "level": 3,
+   "text": "3.11.2. Luồng xử lý nhắc nhở",
+   "page": 20
+  },
+  {
+   "level": 3,
+   "text": "3.11.3. Luồng hoàn thành sự kiện và cộng điểm",
+   "page": 21
+  },
+  {
+   "level": 3,
+   "text": "3.11.4. Luồng đọc có cache",
+   "page": 21
+  },
+  {
+   "level": 1,
+   "text": "CHƯƠNG 4. TRIỂN KHAI HỆ THỐNG",
+   "page": 22
+  },
+  {
+   "level": 2,
+   "text": "4.1. Môi trường và công nghệ",
+   "page": 22
+  },
+  {
+   "level": 2,
+   "text": "4.2. Cấu trúc mã nguồn",
+   "page": 22
+  },
+  {
+   "level": 2,
+   "text": "4.3. Khởi chạy bốn cơ sở dữ liệu",
+   "page": 23
+  },
+  {
+   "level": 2,
+   "text": "4.4. Kết nối bốn cơ sở dữ liệu",
+   "page": 23
+  },
+  {
+   "level": 2,
+   "text": "4.5. Triển khai tầng MongoDB",
+   "page": 24
+  },
+  {
+   "level": 2,
+   "text": "4.6. Triển khai tầng Redis",
+   "page": 25
+  },
+  {
+   "level": 2,
+   "text": "4.7. Triển khai tầng Cassandra",
+   "page": 25
+  },
+  {
+   "level": 2,
+   "text": "4.8. Triển khai tầng Neo4j",
+   "page": 26
+  },
+  {
+   "level": 2,
+   "text": "4.9. Cron và khoá phân tán",
+   "page": 29
+  },
+  {
+   "level": 2,
+   "text": "4.10. Xác thực và phiên làm việc",
+   "page": 29
+  },
+  {
+   "level": 2,
+   "text": "4.11. Giao diện người dùng",
+   "page": 30
+  },
+  {
+   "level": 1,
+   "text": "CHƯƠNG 5. KIỂM THỬ VÀ ĐÁNH GIÁ",
+   "page": 35
+  },
+  {
+   "level": 2,
+   "text": "5.1. Mục tiêu và phương pháp kiểm thử",
+   "page": 35
+  },
+  {
+   "level": 2,
+   "text": "5.2. Môi trường kiểm thử",
+   "page": 35
+  },
+  {
+   "level": 2,
+   "text": "5.3. Kết quả kiểm thử API",
+   "page": 35
+  },
+  {
+   "level": 2,
+   "text": "5.4. Kiểm thử cơ chế cache",
+   "page": 37
+  },
+  {
+   "level": 2,
+   "text": "5.5. Kiểm thử Cassandra và Neo4j",
+   "page": 37
+  },
+  {
+   "level": 2,
+   "text": "5.6. Các lỗi phát hiện và nguyên nhân",
+   "page": 40
+  },
+  {
+   "level": 2,
+   "text": "5.7. Đánh giá chung",
+   "page": 42
+  },
+  {
+   "level": 2,
+   "text": "5.8. Ảnh minh chứng truy vấn trên công cụ GUI",
+   "page": 42
+  },
+  {
+   "level": 1,
+   "text": "CHƯƠNG 6. KẾT LUẬN VÀ HƯỚNG PHÁT TRIỂN",
+   "page": 49
+  },
+  {
+   "level": 2,
+   "text": "6.1. Kết quả đạt được",
+   "page": 49
+  },
+  {
+   "level": 2,
+   "text": "6.2. Hạn chế",
+   "page": 49
+  },
+  {
+   "level": 2,
+   "text": "6.3. Hướng phát triển",
+   "page": 50
+  },
+  {
+   "level": 2,
+   "text": "6.4. Bài học kinh nghiệm",
+   "page": 51
+  },
+  {
+   "level": 2,
+   "text": "6.5. Ảnh giao diện ứng dụng",
+   "page": 51
+  },
+  {
+   "level": 1,
+   "text": "TÀI LIỆU THAM KHẢO",
+   "page": 57
+  },
+  {
+   "level": 1,
+   "text": "PHỤ LỤC A. HƯỚNG DẪN CÀI ĐẶT VÀ CHẠY",
+   "page": 58
+  },
+  {
+   "level": 1,
+   "text": "PHỤ LỤC B. DANH MỤC API",
+   "page": 59
+  },
+  {
+   "level": 1,
+   "text": "PHỤ LỤC C. SCRIPT CQL VÀ CYPHER",
+   "page": 60
+  },
+  {
+   "level": 1,
+   "text": "PHỤ LỤC D. KỊCH BẢN KIỂM THỬ BẰNG DÒNG LỆNH",
+   "page": 62
+  }
+ ]
+}

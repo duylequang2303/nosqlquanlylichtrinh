@@ -1,0 +1,91 @@
+
+===== CB-01 Mongo: 5 su kien cua an, sap theo startAt =====
+[
+  {
+    _id: ObjectId('6b10f04156f92a5aeddb5f41'),
+    title: 'Họp nhóm đồ án NoSQL',
+    startAt: ISODate('2026-12-04T04:29:53.323Z'),
+    priority: 'high',
+    status: 'pending'
+  },
+  {
+    _id: ObjectId('6b10f04156f92a5aeddb5f43'),
+    title: 'Đi bộ buổi sáng',
+    startAt: ISODate('2026-12-05T04:29:53.323Z'),
+    priority: 'low',
+    status: 'pending'
+  },
+  {
+    _id: ObjectId('6b10f04156f92a5aeddb5f44'),
+    title: 'Ôn thi cuối kỳ',
+    startAt: ISODate('2026-12-06T04:29:53.323Z'),
+    priority: 'high',
+    status: 'pending'
+  }
+]
+
+===== CB-02 Mongo: dem su kien theo trang thai =====
+[ { _id: 'pending', count: 8 } ]
+
+===== CB-03 Mongo: tim full-text NoSQL =====
+[
+  {
+    _id: ObjectId('6b10f04156f92a5aeddb5f5b'),
+    title: 'Ôn tập nhóm NoSQL',
+    score: 0.625
+  },
+  {
+    _id: ObjectId('6b10f04156f92a5aeddb5f41'),
+    title: 'Họp nhóm đồ án NoSQL',
+    score: 0.6
+  }
+]
+
+===== CB-04 Redis: DBSIZE va dem session =====
+16
+14
+
+===== CB-05 Redis: top 5 bang xep hang =====
+6b10efd9cf6f325fedf90c12
+140
+6b101321e1a14d7b8da5af50
+120
+6b10efd9cf6f325fedf90c05
+95
+
+===== CB-06 Cassandra: 5 hoat dong moi nhat cua an trong 2026-12 =====
+
+ event_time                      | action | target_id
+---------------------------------+--------+-----------
+ 2026-12-11 05:05:15.865000+0000 |  login |      null
+ 2026-12-11 05:03:06.935000+0000 |  login |      null
+ 2026-12-11 05:01:48.205000+0000 |  login |      null
+ 2026-12-11 04:58:20.425000+0000 |  login |      null
+ 2026-12-11 04:53:29.926000+0000 | logout |      null
+
+(5 rows)
+
+===== CB-07 Cassandra: dem login_logs cua an =====
+
+ count
+-------
+    16
+
+(1 rows)
+
+===== CB-08 Neo4j: su kien cua an kem tag =====
+title, tags
+"Họp nhóm đồ án NoSQL", ["hoc-tap", "cong-viec"]
+"Ôn thi cuối kỳ", ["hoc-tap"]
+"Đi bộ buổi sáng", ["suc-khoe", "the-thao"]
+
+===== CB-09 Neo4j: dem node theo nhan =====
+label, total
+["Event"], 8
+["Tag"], 6
+["User"], 5
+
+===== CB-10 Neo4j: tag quan tam cua an =====
+tag
+"hoc-tap"
+"the-thao"

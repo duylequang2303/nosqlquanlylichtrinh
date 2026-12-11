@@ -1,0 +1,193 @@
+
+===== NC-01 Mongo: su kien theo thang va trang thai =====
+[ { _id: { ym: '2026-12', status: 'pending' }, count: 8 } ]
+
+===== NC-02 Mongo: lookup events-users, dem theo username =====
+[
+  { _id: 'an', events: 3 },
+  { _id: 'binh', events: 2 },
+  { _id: 'chi', events: 2 },
+  { _id: 'dung', events: 1 }
+]
+
+===== NC-03 Mongo: unwind tag, dem tag nhieu nhat =====
+[
+  { _id: 'hoc-tap', count: 5 },
+  { _id: 'cong-viec', count: 2 },
+  { _id: 'suc-khoe', count: 2 },
+  { _id: 'gia-dinh', count: 1 },
+  { _id: 'the-thao', count: 1 }
+]
+
+===== NC-04 Mongo: explain co index =====
+{
+  winningPlan: {
+    stage: 'FETCH',
+    inputStage: {
+      stage: 'IXSCAN',
+      keyPattern: {
+        userId: 1,
+        startAt: 1
+      },
+      indexName: 'userId_1_startAt_1',
+      isMultiKey: false,
+      multiKeyPaths: {
+        userId: [],
+        startAt: []
+      },
+      isUnique: false,
+      isSparse: false,
+      isPartial: false,
+      indexVersion: 2,
+      direction: 'forward',
+      indexBounds: {
+        userId: [
+          '["6b101321e1a14d7b8da5af50", "6b101321e1a14d7b8da5af50"]'
+        ],
+        startAt: [
+          '[new Date(1796083200000), new Date(1798761599000)]'
+        ]
+      }
+    }
+  },
+  nReturned: 3,
+  docsExamined: 3,
+  keysExamined: 3,
+  execMs: 0
+}
+
+===== NC-04b Mongo: explain khong index (hint natural) =====
+{
+  winningPlan: {
+    stage: 'SORT',
+    sortPattern: {
+      startAt: 1
+    },
+    memLimit: 104857600,
+    type: 'simple',
+    inputStage: {
+      stage: 'COLLSCAN',
+      filter: {
+        '$and': [
+          {
+            userId: {
+              '$eq': '6b101321e1a14d7b8da5af50'
+            }
+          },
+          {
+            startAt: {
+              '$lte': ISODate('2026-12-31T23:59:59.000Z')
+            }
+          },
+          {
+            startAt: {
+              '$gte': ISODate('2026-12-01T00:00:00.000Z')
+            }
+          }
+        ]
+      },
+      direction: 'forward'
+    }
+  },
+  nReturned: 3,
+  docsExamined: 8,
+  keysExamined: 0,
+  execMs: 0
+}
+
+===== NC-05 Redis: TTL session va leaderboard =====
+key=session:eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiI2YjEwMTMyMWUxYTE0ZDdiOGRhNWFmNTAiLCJyb2xlIjoiVVNFUiIsImlhdCI6MTc5Njk2NDY0MiwiZXhwIjoxNzk3MDUxMDQyfQ.F1Fmf7Az4Dg5Bna8Br41nj4TfzrX-O5p4QKnkcEgiiw
+82323
+82323422
+-1
+
+===== NC-06 Redis: hang va diem cua an =====
+1
+120
+2
+
+===== NC-07 Cassandra: partition key + clustering theo thoi gian =====
+
+ event_time                      | action
+---------------------------------+--------------
+ 2026-12-11 05:05:15.865000+0000 |        login
+ 2026-12-11 05:03:06.935000+0000 |        login
+ 2026-12-11 05:01:48.205000+0000 |        login
+ 2026-12-11 04:58:20.425000+0000 |        login
+ 2026-12-11 04:53:29.926000+0000 |       logout
+ 2026-12-11 04:53:29.916000+0000 | delete_event
+ 2026-12-11 04:53:29.863000+0000 |  create_note
+ 2026-12-11 04:53:29.414000+0000 | update_event
+ 2026-12-11 04:53:29.232000+0000 | create_event
+ 2026-12-11 04:53:29.129000+0000 |        login
+
+(10 rows)
+
+===== NC-08 Cassandra: kiem tra TTL that =====
+
+ table_name           | default_time_to_live
+----------------------+----------------------
+   activity_by_action |              7776000
+        activity_logs |              7776000
+ daily_activity_stats |                    0
+           login_logs |              7776000
+
+(4 rows)
+<stdin>:1:InvalidRequest: Error from server: code=2200 [Invalid query] message="Cannot use selection function ttl on PRIMARY KEY part action"
+
+===== NC-09 Neo4j: goi y bac 2 cho an =====
+title, matchedTags, score
+"Ôn tập nhóm NoSQL", ["hoc-tap"], 1
+"Chuẩn bị bài thuyết trình", ["hoc-tap"], 1
+"Họp câu lạc bộ học tập", ["hoc-tap"], 1
+
+===== NC-10 Neo4j: duong ngan nhat an -> chi =====
+chain, hops
+["an", "chi"], 1
+
+===== NC-08b Cassandra: TTL con lai cua mot dong =====
+<stdin>:1:InvalidRequest: Error from server: code=2200 [Invalid query] message="Cannot use selection function ttl on PRIMARY KEY part event_time"
+
+===== NC-08c Cassandra: TTL(metadata) con lai =====
+
+ action       | ttl_metadata
+--------------+--------------
+        login |         null
+        login |         null
+        login |         null
+        login |         null
+       logout |         null
+ delete_event |         null
+  create_note |         null
+ update_event |         null
+ create_event |         null
+        login |         null
+
+(10 rows)
+
+===== NC-08d Cassandra: TTL(target_id) con lai =====
+
+ action         | target_id                | ttl_target
+----------------+--------------------------+------------
+          login |                     null |       null
+          login |                     null |       null
+          login |                     null |       null
+          login |                     null |       null
+         logout |                     null |       null
+   delete_event | 6b1b81c923f30d026f571936 |    7771602
+    create_note | 6b1b81c923f30d026f571937 |    7771602
+   update_event | 6b1b81c923f30d026f571936 |    7771602
+   create_event | 6b1b81c923f30d026f571936 |    7771602
+          login |                     null |       null
+   delete_event | 6b1b812223f30d026f571934 |    7771600
+          login |                     null |       null
+   delete_event | 6b1b816f23f30d026f571935 |    7771512
+   create_event | 6b1b816f23f30d026f571935 |    7771512
+          login |                     null |       null
+ complete_event | 6b1b812223f30d026f571934 |    7771436
+   create_event | 6b1b812223f30d026f571934 |    7771436
+          login |                     null |       null
+          login |                     null |       null
+  reminder_sent | 6b10f04156f92a5aeddb5f43 |       null
+
+(20 rows)

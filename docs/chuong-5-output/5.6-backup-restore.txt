@@ -1,0 +1,79 @@
+
+===== Tao 2 su kien TEST- =====
+
+===== Dem truoc backup =====
+10
+
+===== Mongo backup (mongodump) =====
+2026-12-11T06:04:55.342+0000	writing `schedule_reminder.events` to "archive `/tmp/restore-test.gz`"
+2026-12-11T06:04:55.342+0000	writing `schedule_reminder.users` to "archive `/tmp/restore-test.gz`"
+2026-12-11T06:04:55.342+0000	writing `schedule_reminder.notes` to "archive `/tmp/restore-test.gz`"
+2026-12-11T06:04:55.344+0000	done dumping `schedule_reminder.events` (10 documents)
+2026-12-11T06:04:55.344+0000	done dumping `schedule_reminder.users` (5 documents)
+2026-12-11T06:04:55.344+0000	done dumping `schedule_reminder.notes` (1 document)
+-rw-r--r-- 1 duyle duyle 2,5K Thg 12 11 13:04 backups/mongo/mongo-restore-test-20261211-130020.archive.gz
+gzip OK
+
+===== Xoa chi 2 ban ghi TEST- =====
+{ acknowledged: true, deletedCount: 2 }
+
+===== Dem sau xoa =====
+8
+
+===== Mongo restore (mongorestore --drop) =====
+2026-12-11T13:04:56.275+0700	preparing collections to restore from
+2026-12-11T13:04:56.282+0700	reading metadata for `schedule_reminder.events` from "archive `backups/mongo/mongo-restore-test-20261211-130020.archive.gz`"
+2026-12-11T13:04:56.282+0700	reading metadata for `schedule_reminder.notes` from "archive `backups/mongo/mongo-restore-test-20261211-130020.archive.gz`"
+2026-12-11T13:04:56.282+0700	reading metadata for `schedule_reminder.users` from "archive `backups/mongo/mongo-restore-test-20261211-130020.archive.gz`"
+2026-12-11T13:04:56.284+0700	dropping collection `schedule_reminder.events` before restoring
+2026-12-11T13:04:56.308+0700	restoring `schedule_reminder.events` from "archive `backups/mongo/mongo-restore-test-20261211-130020.archive.gz`"
+2026-12-11T13:04:56.318+0700	finished restoring `schedule_reminder.events` (10 documents, 0 failures)
+2026-12-11T13:04:56.319+0700	dropping collection `schedule_reminder.users` before restoring
+2026-12-11T13:04:56.342+0700	restoring `schedule_reminder.users` from "archive `backups/mongo/mongo-restore-test-20261211-130020.archive.gz`"
+2026-12-11T13:04:56.358+0700	finished restoring `schedule_reminder.users` (5 documents, 0 failures)
+2026-12-11T13:04:56.358+0700	dropping collection `schedule_reminder.notes` before restoring
+2026-12-11T13:04:56.382+0700	restoring `schedule_reminder.notes` from "archive `backups/mongo/mongo-restore-test-20261211-130020.archive.gz`"
+2026-12-11T13:04:56.392+0700	finished restoring `schedule_reminder.notes` (1 document, 0 failures)
+2026-12-11T13:04:56.392+0700	restoring indexes for collection `schedule_reminder.events` from metadata
+2026-12-11T13:04:56.392+0700	index: &idx.IndexDocument{Options:bson.M{"background":true, "name":"tags_1", "v":2}, Key:bson.D{bson.E{Key:"tags", Value:1}}, PartialFilterExpression:(*bson.D)(nil)}
+2026-12-11T13:04:56.392+0700	index: &idx.IndexDocument{Options:bson.M{"background":true, "name":"userId_1_startAt_1", "v":2}, Key:bson.D{bson.E{Key:"userId", Value:1}, bson.E{Key:"startAt", Value:1}}, PartialFilterExpression:(*bson.D)(nil)}
+2026-12-11T13:04:56.392+0700	index: &idx.IndexDocument{Options:bson.M{"background":true, "default_language":"english", "language_override":"language", "name":"title_text_description_text", "textIndexVersion":3, "v":2, "weights":bson.D{bson.E{Key:"description", Value:1}, bson.E{Key:"title", Value:1}}}, Key:bson.D{bson.E{Key:"_fts", Value:"text"}, bson.E{Key:"_ftsx", Value:1}}, PartialFilterExpression:(*bson.D)(nil)}
+2026-12-11T13:04:56.392+0700	index: &idx.IndexDocument{Options:bson.M{"background":true, "name":"userId_1", "v":2}, Key:bson.D{bson.E{Key:"userId", Value:1}}, PartialFilterExpression:(*bson.D)(nil)}
+2026-12-11T13:04:56.392+0700	index: &idx.IndexDocument{Options:bson.M{"background":true, "name":"startAt_1", "v":2}, Key:bson.D{bson.E{Key:"startAt", Value:1}}, PartialFilterExpression:(*bson.D)(nil)}
+2026-12-11T13:04:56.392+0700	index: &idx.IndexDocument{Options:bson.M{"background":true, "name":"categoryId_1", "v":2}, Key:bson.D{bson.E{Key:"categoryId", Value:1}}, PartialFilterExpression:(*bson.D)(nil)}
+2026-12-11T13:04:56.392+0700	restoring indexes for collection `schedule_reminder.notes` from metadata
+2026-12-11T13:04:56.392+0700	index: &idx.IndexDocument{Options:bson.M{"background":true, "name":"tags_1", "v":2}, Key:bson.D{bson.E{Key:"tags", Value:1}}, PartialFilterExpression:(*bson.D)(nil)}
+2026-12-11T13:04:56.392+0700	index: &idx.IndexDocument{Options:bson.M{"background":true, "default_language":"english", "language_override":"language", "name":"title_text_content_text", "textIndexVersion":3, "v":2, "weights":bson.D{bson.E{Key:"content", Value:1}, bson.E{Key:"title", Value:1}}}, Key:bson.D{bson.E{Key:"_fts", Value:"text"}, bson.E{Key:"_ftsx", Value:1}}, PartialFilterExpression:(*bson.D)(nil)}
+2026-12-11T13:04:56.392+0700	index: &idx.IndexDocument{Options:bson.M{"background":true, "name":"userId_1", "v":2}, Key:bson.D{bson.E{Key:"userId", Value:1}}, PartialFilterExpression:(*bson.D)(nil)}
+2026-12-11T13:04:56.393+0700	index: &idx.IndexDocument{Options:bson.M{"background":true, "name":"eventId_1", "v":2}, Key:bson.D{bson.E{Key:"eventId", Value:1}}, PartialFilterExpression:(*bson.D)(nil)}
+2026-12-11T13:04:56.393+0700	restoring indexes for collection `schedule_reminder.users` from metadata
+2026-12-11T13:04:56.393+0700	index: &idx.IndexDocument{Options:bson.M{"background":true, "name":"username_1", "unique":true, "v":2}, Key:bson.D{bson.E{Key:"username", Value:1}}, PartialFilterExpression:(*bson.D)(nil)}
+2026-12-11T13:04:56.393+0700	index: &idx.IndexDocument{Options:bson.M{"background":true, "name":"email_1", "unique":true, "v":2}, Key:bson.D{bson.E{Key:"email", Value:1}}, PartialFilterExpression:(*bson.D)(nil)}
+2026-12-11T13:04:56.713+0700	16 document(s) restored successfully. 0 document(s) failed to restore.
+
+===== Dem sau restore =====
+10
+
+===== Kiem tra 2 ban ghi TEST da tro lai =====
+2
+
+===== Don dep 2 ban ghi TEST sau minh chung =====
+{ acknowledged: true, deletedCount: 2 }
+
+===== Dem cuoi cung =====
+8
+
+===== Redis backup + restart nap RDB =====
+File: backups/redis/redis-20261211-130020.rdb (3284 bytes)
+Lenh: docker exec sr_redis redis-cli SAVE; docker cp sr_redis:/data/dump.rdb backups/redis/redis-20261211-130020.rdb; docker restart sr_redis; docker exec sr_redis redis-cli DBSIZE
+Ket qua: 15
+
+===== Cassandra snapshot + COPY FROM =====
+File: backups/cassandra/snapshot-20261211-130020 (692K)
+Lenh: docker exec sr_cassandra nodetool snapshot -t 20261211-130020 schedule_reminder; docker cp ...; COPY login_logs FROM ...
+Ket qua: 22 rows imported, count = 22
+
+===== Neo4j dump + load =====
+File: backups/neo4j/neo4j-20261211-130020.dump (62525 bytes)
+Lenh: neo4j-admin database dump neo4j --to-path=/data; neo4j-admin database load neo4j --from-path=/data --overwrite-destination=true
+Ket qua: nodes = 19, rels = 28
