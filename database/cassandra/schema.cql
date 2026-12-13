@@ -20,6 +20,18 @@ CREATE TABLE IF NOT EXISTS activity_logs (
     PRIMARY KEY ((user_id, year_month), event_time, action)
 ) WITH CLUSTERING ORDER BY (event_time DESC, action ASC);
 
+-- Bang phu theo chieu hanh dong: moi (user, action) la mot phan vung rieng nen doc
+-- "50 lan dang nhap gan nhat" la doc truc tiep partition, khong loc trong ma ung dung.
+CREATE TABLE IF NOT EXISTS activity_by_action (
+    user_id     text,
+    action      text,
+    year_month  text,
+    event_time  timestamp,
+    target_id   text,
+    metadata    text,
+    PRIMARY KEY ((user_id, action), year_month, event_time)
+) WITH CLUSTERING ORDER BY (year_month DESC, event_time DESC);
+
 -- Bang log dang nhap rieng (time-series, partition theo ngay)
 CREATE TABLE IF NOT EXISTS login_logs (
     user_id     text,

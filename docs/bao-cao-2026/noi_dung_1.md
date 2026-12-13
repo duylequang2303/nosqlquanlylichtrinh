@@ -21,7 +21,7 @@ Các ứng dụng quản lý công việc phổ biến hiện nay thường gắ
 
 Hệ thống hướng tới người dùng cá nhân, chạy trên trình duyệt, dữ liệu của mỗi người được tách theo tài khoản. Phạm vi chức năng gồm: xác thực, sự kiện (tạo, sửa, xoá, hoàn thành, lặp lại), ghi chú gắn với sự kiện, nhắc nhở tự động, gợi ý bằng AI, thống kê hoạt động và điểm năng suất cá nhân.
 
-Phạm vi kỹ thuật gồm bốn cơ sở dữ liệu MongoDB, Redis, Cassandra và Neo4j; backend Node.js/Express; frontend React. Hệ thống không bao gồm ứng dụng di động native, không gửi email hay tin nhắn thật, không có chức năng chia sẻ lịch giữa nhiều người và không xếp hạng công khai giữa các tài khoản.
+Phạm vi kỹ thuật gồm bốn cơ sở dữ liệu MongoDB, Redis, Cassandra và Neo4j; backend Node.js/Express; frontend React. Hệ thống không bao gồm ứng dụng di động native, không gửi email hay tin nhắn thật, không có chức năng chia sẻ lịch giữa nhiều người và không xếp hạng công khai giữa các tài khoản. Chức năng gợi ý người dùng tương tự chỉ trả về tên đăng nhập và các nhãn chung của người khác, không trả về sự kiện hay ghi chú của họ.
 
 ##4. Đối tượng sử dụng
 
@@ -57,13 +57,13 @@ Từ khảo sát sử dụng thực tế, đồ án xác định các yêu cầu
 
 ##1.3. Khảo sát công cụ hiện có
 
-Các ứng dụng lịch phổ biến mạnh về đồng bộ thiết bị nhưng yếu về gợi ý chủ động. Các ứng dụng ghi chú mạnh về soạn thảo nhưng không có khái niệm hạn chót và nhắc nhở theo mốc thời gian. Các ứng dụng quản lý công việc theo nhóm lại quá nặng với nhu cầu cá nhân. Khoảng trống mà đồ án hướng tới là một công cụ gọn, chạy cục bộ, dữ liệu riêng tư, có khả năng gợi ý và nhắc nhở mà không cần thuê dịch vụ đám mây phức tạp.
+Các ứng dụng lịch phổ biến mạnh về đồng bộ thiết bị nhưng yếu về gợi ý chủ động. Các ứng dụng ghi chú mạnh về soạn thảo nhưng không có khái niệm hạn chót và nhắc nhở theo mốc thời gian. Các ứng dụng quản lý công việc theo nhóm lại quá nặng với nhu cầu cá nhân. Khoảng trống mà đồ án hướng tới là một công cụ gọn, chạy cục bộ, dữ liệu tách riêng theo tài khoản, có khả năng gợi ý và nhắc nhở mà không cần thuê dịch vụ đám mây phức tạp.
 
 Về mặt kỹ thuật, các sản phẩm thương mại thường che giấu cách lưu trữ. Đồ án thì ngược lại: mọi quyết định lưu trữ đều được ghi lại, có sơ đồ, có mã nguồn và có kiểm thử. Điều này phù hợp với mục tiêu học tập của một đồ án cơ sở dữ liệu NoSQL.
 
 ##1.4. Điểm mới của đồ án
 
-Điểm mới thứ nhất là sử dụng bốn cơ sở dữ liệu NoSQL với bốn vai trò không chồng lấn, thay vì dùng một cơ sở dữ liệu cho tất cả. Điểm mới thứ hai là tích hợp mô hình ngôn ngữ lớn để sinh gợi ý có cấu trúc, kèm theo việc kiểm tra và chuẩn hoá dữ liệu trả về trước khi đưa vào lịch. Điểm mới thứ ba là cơ chế nhắc nhở dùng khoá phân tán trên Redis, bảo đảm khi chạy nhiều tiến trình thì mỗi nhắc nhở vẫn chỉ được gửi một lần.
+Điểm mới thứ nhất là sử dụng bốn cơ sở dữ liệu NoSQL với bốn vai trò không chồng lấn, thay vì dùng một cơ sở dữ liệu cho tất cả. Điểm mới thứ hai là tích hợp mô hình ngôn ngữ lớn để sinh gợi ý có cấu trúc, kèm theo việc kiểm tra và chuẩn hoá dữ liệu trả về trước khi đưa vào lịch. Điểm mới thứ ba là cơ chế nhắc nhở có khoá phân tán trên Redis nhằm hạn chế gửi trùng khi chạy nhiều tiến trình: khoá Redis cấp bằng `SET lock:job:reminder-job <id> NX EX 25` (trả về id của tiến trình thành công), nhắc đến hạn được lấy ra qua một script Lua (vừa đọc vừa xóa hàng đợi), mỗi nhắc chỉ được claim bởi một tiến trình, và khoá luôn được giải phóng trong khối `finally`.
 
 #CHƯƠNG 2. CƠ SỞ LÝ THUYẾT
 
@@ -187,7 +187,7 @@ Hệ thống chia làm ba tầng. Tầng trình bày là ứng dụng React ch�
 
 !FIG hinh/hinh_01_kien_truc.png | Hình 3.2. Kiến trúc tổng thể của hệ thống
 
-Nguyên tắc thiết kế là backend là nơi duy nhất biết cả bốn cơ sở dữ liệu. Frontend chỉ gọi REST API qua HTTPS, không giữ thông tin kết nối. Cách ly này giúp thay đổi cơ sở dữ liệu mà không sửa giao diện, đồng thời tập trung kiểm tra quyền truy cập tại một chỗ.
+Nguyên tắc thiết kế là backend là nơi duy nhất biết cả bốn cơ sở dữ liệu. Frontend chỉ gọi REST API qua HTTP trong mạng nội bộ (HTTPS được cấu hình ở lớp reverse proxy khi triển khai), không giữ thông tin kết nối. Cách ly này giúp thay đổi cơ sở dữ liệu mà không sửa giao diện, đồng thời tập trung kiểm tra quyền truy cập tại một chỗ.
 
 !FIG hinh/hinh_03_thanh_phan.png | Hình 3.3. Sơ đồ thành phần và phụ thuộc giữa các mô-đun
 
@@ -249,7 +249,7 @@ Redis đảm nhận bốn nhóm khoá: phiên đăng nhập, bộ nhớ đệm d
 
 !TAB Bảng 3.7. Các khoá Redis và thời gian sống
 | Khoá | Kiểu | Nội dung | TTL |
-| session:{token} | String | Mã người dùng | 7 ngày |
+| session:{token} | String | Mã người dùng | 1 ngày |
 | otp:{email} | String | Mã OTP quên mật khẩu | 5 phút |
 | cache:events:{userId} | String (JSON) | Danh sách sự kiện của một người | 120 giây |
 | leaderboard:productivity | Sorted set | Điểm năng suất theo userId | Không |
@@ -323,7 +323,7 @@ API theo phong cách REST, dữ liệu trao đổi là JSON, xác thực bằng 
 | Nhật ký | GET /api/logs/history, /history/:action, /daily-stats | Có |
 | Điểm | GET /api/leaderboard/me | Có |
 
-Mọi phản hồi lỗi dùng cùng một dạng: trường message bằng tiếng Việt và mã trạng thái phù hợp (400, 401, 403, 404, 409, 500). Cách thống nhất này giúp frontend hiển thị lỗi mà không cần xử lý riêng từng endpoint.
+Mọi phản hồi lỗi dùng cùng một dạng: trường `error` bằng tiếng Việt và mã trạng thái phù hợp (400, 401, 403, 404, 409, 500). Cách thống nhất này giúp frontend hiển thị lỗi mà không cần xử lý riêng từng endpoint.
 
 ##3.11. Luồng tạo sự kiện
 

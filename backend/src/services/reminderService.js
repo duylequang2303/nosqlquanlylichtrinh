@@ -28,31 +28,57 @@ export async function cancelEventReminders(event) {
   }
 }
 
+// Gia han khoa khi luot xu ly dai (1 Lua call nen at-least-once khong lam mat khoa)
+const LOCK_TTL_SECONDS = 25;
+const HEARTBEAT_MS = 10000;
+
 // Xu ly cac nhac nho den han: gui + ghi log Cassandra + xoa khoi queue
 export async function processDueReminders(now = new Date()) {
-  const lock = await redisService.acquireLock('reminder-job', 25);
+  const lock = await redisService.acquireLock('reminder-job', LOCK_TTL_SECONDS);
   if (!lock) return { skipped: true, processed: 0 };
 
-  const due = await redisService.getDueReminders(now.getTime());
-  let processed = 0;
+  const heartbeat = setInterval(() => {
+    redisService.extendLock('reminder-job', lock, LOCK_TTL_SECONDS).catch((err) => {
+      console.warn('[REMINDER] khong gia han duoc khoa:', err.message);
+    });
+  }, HEARTBEAT_MS);
+  heartbeat.unref?.();
 
-  for (const item of due) {
-    const payload = item.payload || {};
-    try {
-      // TODO: tich hop kenh gui that (email/push/sms). Hien ghi log mo phong.
-      console.log(`[REMINDER] -> user=${payload.userId} "${payload.title}" (truoc ${payload.minutesBefore}p)`);
+  try {
+    const due = await redisService.getDueReminders(now.getTime());
+    let processed = 0;
 
-      await logActivity({
-        userId: payload.userId,
-        action: 'reminder_sent',
-        targetId: payload.eventId,
-        metadata: { channel: payload.channel, title: payload.title },
-      });
-      await redisService.removeReminder(item.id);
+    for (const item of due) {
+      const payload = item.payload;
+      // Phan tu thieu/khong doc duoc payload da bi claim: bo luon, khong dua lai hang doi.
+      if (!payload || typeof payload !== 'object' || !payload.userId || !payload.eventId) {
+        console.warn(`[REMINDER] Bo qua ${item.id}: payload thieu userId/eventId hoac khong doc duoc`);
+        continue;
+      }
+
+      try {
+        // TODO: tich hop kenh gui that (email/push/sms). Hien ghi log mo phong.
+        console.log(`[REMINDER] -> user=${payload.userId} "${payload.title}" (truoc ${payload.minutesBefore}p)`);
+
+        await logActivity({
+          userId: payload.userId,
+          action: 'reminder_sent',
+          targetId: payload.eventId,
+          metadata: { channel: payload.channel, title: payload.title },
+        });
+      } catch (err) {
+        console.error('[REMINDER] loi ghi nhat ky', item.id, err.message);
+      }
+
       processed += 1;
+    }
+    return { skipped: false, processed };
+  } finally {
+    clearInterval(heartbeat);
+    try {
+      await redisService.releaseLock('reminder-job', lock);
     } catch (err) {
-      console.error('[REMINDER] error', item.id, err.message);
+      console.error('[REMINDER] loi giai phong khoa:', err.message);
     }
   }
-  return { skipped: false, processed };
 }

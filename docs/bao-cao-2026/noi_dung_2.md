@@ -62,7 +62,7 @@ Các thao tác với sự kiện đều lọc theo userId lấy từ token, khô
 const start = new Date(`${ym}-01T00:00:00`);
 const end = new Date(start); end.setMonth(end.getMonth() + 1);
 const events = await Event.find({
-  userId: req.user.id,
+  userId: req.userId,
   startAt: { $gte: start, $lt: end },
 }).sort({ startAt: 1 });
 ```
@@ -71,7 +71,7 @@ Khi cập nhật, backend loại bỏ các trường không được phép như 
 
 ##4.5. Tầng Redis
 
-Redis phục vụ bốn mục đích. Thứ nhất là phiên đăng nhập: sau khi xác thực, backend lưu `session:{token}` với thời gian sống bảy ngày. Thứ hai là bộ nhớ đệm danh sách sự kiện: một khoá duy nhất `cache:events:{userId}` chứa toàn bộ danh sách của người đó, thời gian sống 120 giây khi ghi từ route. Thứ ba là điểm năng suất cá nhân, lưu trong sorted set `leaderboard:productivity` và cộng bằng `ZINCRBY` để tránh mất mát khi có nhiều yêu cầu đồng thời. Thứ tư là hàng đợi nhắc nhở: `reminders:due` là sorted set với điểm là thời điểm nhắc dạng mili giây, còn nội dung nhắc nằm ở `reminder:payload:{id}` với TTL bảy ngày. Khoá phân tán của cron là `lock:job:reminder-job` với TTL 25 giây. Ngoài ra còn khoá `otp:{email}` TTL 300 giây phục vụ quên mật khẩu.
+Redis phục vụ bốn mục đích. Thứ nhất là phiên đăng nhập: sau khi xác thực, backend lưu `session:{token}` với thời gian sống một ngày (86400 giây), khớp với hạn của token. Thứ hai là bộ nhớ đệm danh sách sự kiện: một khoá duy nhất `cache:events:{userId}` chứa toàn bộ danh sách của người đó, thời gian sống 120 giây. Hàm `cacheEvents` có mặc định 300 giây, nhưng route danh sách sự kiện luôn truyền 120 giây khi ghi, nên mặc định đó không được dùng trong hệ thống. Thứ ba là điểm năng suất cá nhân, lưu trong sorted set `leaderboard:productivity` và cộng bằng `ZINCRBY` để tránh mất mát khi có nhiều yêu cầu đồng thời. Thứ tư là hàng đợi nhắc nhở: `reminders:due` là sorted set với điểm là thời điểm nhắc dạng mili giây, còn nội dung nhắc nằm ở `reminder:payload:{id}` với TTL bảy ngày. Khoá phân tán của cron là `lock:job:reminder-job` với TTL 25 giây. Ngoài ra còn khoá `otp:{email}` TTL 300 giây phục vụ quên mật khẩu.
 
 ```javascript
 export async function cacheEvents(userId, events, ttlSeconds = 300) {
@@ -85,11 +85,11 @@ export async function invalidateEvents(userId) {
 }
 ```
 
-Bộ nhớ đệm có thời gian sống ngắn vì dữ liệu sự kiện thay đổi thường xuyên. Khi có ghi, backend xoá khoá thay vì ghi đè, cách này đơn giản và tránh tranh chấp giữa nhiều yêu cầu.
+Bộ nhớ đệm có thời gian sống ngắn vì dữ liệu sự kiện thay đổi thường xuyên. Route danh sách chỉ đọc và ghi bộ nhớ đệm khi không có bộ lọc nào (`useCache = !from && !to && !q && !status && !tag`); khi người dùng lọc theo khoảng thời gian, trạng thái, nhãn hoặc từ khoá, route bỏ qua Redis và truy vấn MongoDB. Nhờ vậy khoá `cache:events:{userId}` chỉ chứa danh sách đầy đủ, không bao giờ trả nhầm kết quả của một bộ lọc cho lần lọc khác. Khi có ghi, backend xoá khoá thay vì ghi đè, cách này đơn giản và tránh tranh chấp giữa nhiều yêu cầu.
 
 ##4.6. Tầng Cassandra
 
-Nhật ký được ghi ngay trong luồng nghiệp vụ nhưng theo cơ chế best-effort: lỗi Cassandra chỉ ghi cảnh báo, không ném về route, vì nhật ký là dữ liệu cuối cùng hội tụ chứ không phải nguồn sự thật. Mỗi lần ghi cũng cập nhật đồng thời bảng phụ và bảng đếm để ba bảng luôn khớp nhau.
+Nhật ký được ghi ngay trong luồng nghiệp vụ nhưng theo cơ chế best-effort: lỗi Cassandra chỉ ghi cảnh báo, không ném về route, vì nhật ký là dữ liệu cuối cùng hội tụ chứ không phải nguồn sự thật. Mỗi lần ghi thực hiện qua hai lần batch tách biệt (Cassandra không cho trộn counter và non-counter trong cùng batch): lần ghi chính gồm `activity_logs` và bảng phụ `activity_by_action`; lần cập nhật counter `daily_activity_stats` chỉ chạy khi lần ghi chính thành công, nên ba bảng luôn khớp nhau.
 
 ```javascript
 const q = `INSERT INTO activity_logs
@@ -116,26 +116,63 @@ Khi một sự kiện có nhãn được tạo, backend đồng bộ thêm nút 
 
 ##4.8. Xác thực và phân quyền
 
-Mật khẩu được băm bằng bcrypt với mười vòng muối. Khi đăng nhập thành công, backend ký token chứa mã người dùng và tên đăng nhập, hạn bảy ngày, đồng thời lưu phiên vào Redis. Middleware xác thực kiểm tra chữ ký, hạn token và sự tồn tại của phiên; nhờ vậy đăng xuất có hiệu lực ngay cả khi token chưa hết hạn.
+Mật khẩu được băm bằng bcrypt với mười vòng muối. Khi đăng nhập thành công, backend ký token JWT với payload chỉ gồm mã người dùng (`sub`), hạn một ngày, rồi lưu phiên vào Redis dưới khoá `session:{token}`. Thiết kế này coi phiên trên Redis là nguồn quyết định: middleware bắt buộc token còn hợp lệ về chữ ký và hạn (khi bật kiểm tra JWT), nhưng mã người dùng thực sự được lấy từ phiên trong Redis. Đăng xuất xoá khoá phiên nên có hiệu lực ngay, kể cả khi token còn hạn; yêu cầu sau đó không tìm thấy phiên và bị từ chối 401.
 
 ```javascript
-export function requireAuth(req, res, next) {
-  const token = req.headers.authorization?.replace("Bearer ", "");
-  if (!token) return res.status(401).json({ message: "Thiếu token" });
+import jwt from 'jsonwebtoken';
+import redisService from '../services/redisService.js';
+import { JWT_SECRET, JWT_VERIFY } from '../config/auth.js';
+
+// Hai lop: (1) token phai co chu ky hop le va chua het han; (2) phien phai con trong Redis,
+// nen token da logout (bi xoa khoi Redis) van bi chan du chu ky con dung.
+function verifySignature(token) {
+  if (!JWT_VERIFY) return;
+  let payload;
   try {
-    req.user = jwt.verify(token, process.env.JWT_SECRET);
+    payload = jwt.verify(token, JWT_SECRET);
+  } catch (err) {
+    const expired = err.name === 'TokenExpiredError';
+    const error = new Error(expired ? 'Phiên đăng nhập đã hết hạn' : 'Token không hợp lệ');
+    error.status = 401;
+    throw error;
+  }
+  const claim = String(payload.sub || '');
+  if (!claim) {
+    const error = new Error('Token không hợp lệ');
+    error.status = 401;
+    throw error;
+  }
+  return claim;
+}
+
+export async function requireAuth(req, res, next) {
+  try {
+    const header = req.headers.authorization || '';
+    const token = header.startsWith('Bearer ') ? header.slice(7) : null;
+    if (!token) return res.status(401).json({ error: 'Thiếu token' });
+
+    const claim = verifySignature(token);
+    const userId = await redisService.getSession(token);
+    if (!userId) return res.status(401).json({ error: 'Phiên đăng nhập không hợp lệ hoặc đã hết hạn' });
+    if (claim && claim !== userId) {
+      return res.status(401).json({ error: 'Token không khớp phiên đăng nhập' });
+    }
+
+    req.userId = userId;
+    req.token = token;
     next();
-  } catch {
-    res.status(401).json({ message: "Token không hợp lệ" });
+  } catch (err) {
+    if (err.status === 401) return res.status(401).json({ error: err.message });
+    next(err);
   }
 }
-```
 
-Việc kiểm tra phiên trong Redis được thực hiện ở một middleware riêng để không lặp lại trong từng route.
+export default requireAuth;
+```
 
 ##4.9. Bộ lập lịch nhắc nhở
 
-Bộ lập lịch dùng node-cron với biểu thức chạy mỗi phút. Khoá phân tán được đặt trước khi xử lý và giải phóng trong khối finally, bảo đảm khoá không bị giữ lại khi có lỗi.
+Bộ lập lịch dùng node-cron với biểu thức chạy mỗi phút. Khoá phân tán được đặt trước khi xử lý và luôn được giải phóng trong khối `finally` của `processDueReminders`.
 
 ```javascript
 cron.schedule('* * * * *', async () => {
@@ -150,9 +187,9 @@ cron.schedule('* * * * *', async () => {
 });
 ```
 
-Bên trong `processDueReminders`, khoá được lấy bằng `acquireLock('reminder-job', 25)` (lệnh `SET lock:job:reminder-job 1 NX EX 25`). Không lấy được khoá thì bỏ qua lượt chạy. Nhắc đến hạn được đọc bằng `ZRANGEBYSCORE reminders:due 0 now`; phần tử thiếu payload bị xoá khỏi hàng đợi ngay để cron không kẹt. Gửi thật hiện chỉ là TODO, hệ thống ghi log `reminder_sent` vào Cassandra rồi xoá bằng `ZREM + DEL`.
+Bên trong `processDueReminders`, khoá được lấy bằng `acquireLock('reminder-job', 25)` (lệnh `SET lock:job:reminder-job <id> NX EX 25`); giá trị trả về là id của tiến trình sở hữu khoá. Nhắc đến hạn được lấy ra bằng `CLAIM_DUE_SCRIPT`: một script Lua vừa đọc vừa xóa (ZRANGEBYSCORE + ZREM + GET + DEL trong cùng một lần chạy), nên mỗi nhắc chỉ được claim bởi một tiến trình. Phần tử thiếu payload bị loại bỏ trong lượt claim. Gửi thật hiện chỉ là TODO, hệ thống ghi log `reminder_sent` vào Cassandra rồi xoá bằng `ZREM + DEL` từng phần tử.
 
-Thời gian sống 25 giây ngắn hơn chu kỳ một phút, đủ để tránh trùng lặp mà vẫn tự giải phóng nếu tiến trình bị dừng đột ngột; code không xoá khoá tay ở cuối lượt.
+Thời gian sống 25 giây ngắn hơn chu kỳ một phút, nên khoá tự hết hạn nếu tiến trình bị dừng đột ngột; nếu tiến trình còn sống thì heartbeat gọi `extendLock` mỗi 10 giây để lượt chạy dài không mất khoá, và khoá được xoá trong khối `finally` với kiểm tra giá trị trước khi xóa.
 
 ##4.10. Tích hợp AI
 
@@ -319,7 +356,7 @@ Hình 5.1 đến Hình 5.10 là ảnh chụp trực tiếp từ bốn công cụ
 
 ##5.7. Đánh giá theo yêu cầu
 
-Đối chiếu với bảng yêu cầu chức năng, 16/16 yêu cầu mức cao và trung bình đã được hiện thực; yêu cầu quên mật khẩu mới ở mức sinh mã OTP, chưa gửi thật. Các yêu cầu phi chức năng về bảo mật, cô lập dữ liệu và tin cậy nhắc nhở đều đạt. Yêu cầu về hiệu năng gợi ý đạt với biên an toàn lớn.
+Đối chiếu với bảng yêu cầu chức năng, 15/15 yêu cầu mức Cao và Trung bình đã được hiện thực; yêu cầu mức Thấp (FR-16, quên mật khẩu) mới sinh mã OTP, chưa gửi thật. Các yêu cầu phi chức năng về bảo mật, cô lập dữ liệu và tin cậy nhắc nhở đều đạt. Yêu cầu về hiệu năng gợi ý đạt với biên an toàn lớn.
 
 Điểm mạnh của hệ thống là kiến trúc rõ ràng, mỗi cơ sở dữ liệu có vai trò riêng và có kiểm thử chứng minh. Điểm yếu là chưa có cơ chế đồng bộ lại đồ thị khi dữ liệu cũ thay đổi, chưa có hàng đợi thử lại khi ghi nhật ký thất bại, và chưa có giám sát tập trung.
 
@@ -337,11 +374,11 @@ Về kiểm thử, 19/19 kịch bản API đạt, các thao tác giao diện ch�
 
 Hệ thống còn một số hạn chế. Việc gửi nhắc nhở mới dừng ở ghi nhật ký và hiển thị, chưa gửi email hay tin nhắn thật. Đồ thị Neo4j được cập nhật khi có thao tác mới nhưng chưa có cơ chế xây dựng lại từ dữ liệu cũ. Nhật ký Cassandra ghi trực tiếp, nếu Cassandra tạm thời không sẵn sàng thì mất dòng nhật ký đó. Hệ thống chưa có phân quyền theo vai trò vì chỉ phục vụ người dùng cá nhân.
 
-Ngoài ra, dữ liệu thử và dữ liệu thật dùng chung một cơ sở dữ liệu, nên khi kiểm thử phải ghi lại và khôi phục thủ công. Môi trường chạy cục bộ chưa có HTTPS, chưa có giới hạn tần suất yêu cầu.
+Ngoài ra, dữ liệu thử và dữ liệu thật dùng chung một cơ sở dữ liệu, nên khi kiểm thử phải ghi lại và khôi phục thủ công. Môi trường chạy cục bộ dùng HTTP trong mạng nội bộ, HTTPS cần cấu hình ở lớp reverse proxy khi triển khai; chưa có giới hạn tần suất yêu cầu.
 
 ##6.3. Hướng phát triển
 
-Hướng phát triển thứ nhất là gửi nhắc nhở thật qua email hoặc thông báo đẩy, kèm hàng đợi thử lại khi gửi thất bại. Hướng thứ hai là thêm tìm kiếm toàn văn trên ghi chú và sự kiện. Hướng thứ ba là đồng bộ nhiều thiết bị theo thời gian thực bằng WebSocket. Hướng thứ tư là học từ hành vi người dùng để cải thiện gợi ý thay vì chỉ dựa trên nhãn khai báo.
+Hướng phát triển thứ nhất là gửi nhắc nhở thật qua email hoặc thông báo đẩy, kèm hàng đợi thử lại khi gửi thất bại. Hướng thứ hai là đồng bộ nhiều thiết bị theo thời gian thực bằng WebSocket. Hướng thứ ba là học từ hành vi người dùng để cải thiện gợi ý thay vì chỉ dựa trên nhãn khai báo.
 
 Về vận hành, có thể thêm giới hạn tần suất, nhật ký tập trung, sao lưu định kỳ và một bảng điều khiển theo dõi sức khoẻ bốn cơ sở dữ liệu. Về kiến trúc, có thể tách dịch vụ gợi ý thành một tiến trình riêng để không ảnh hưởng API chính khi mô hình chậm.
 

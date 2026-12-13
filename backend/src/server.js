@@ -6,6 +6,7 @@ import { connectMongo } from './config/mongodb.js';
 import { connectRedis } from './config/redis.js';
 import { connectCassandra } from './config/cassandra.js';
 import { getNeo4j } from './config/neo4j.js';
+import graphService from './services/graphService.js';
 
 import authRoutes from './routes/authRoutes.js';
 import eventRoutes from './routes/eventRoutes.js';
@@ -13,6 +14,7 @@ import noteRoutes from './routes/noteRoutes.js';
 import graphRoutes from './routes/graphRoutes.js';
 import logRoutes from './routes/logRoutes.js';
 import leaderboardRoutes from './routes/leaderboardRoutes.js';
+import aiRoutes from './routes/aiRoutes.js';
 import { startReminderJob } from './jobs/reminderJob.js';
 
 const app = express();
@@ -29,9 +31,10 @@ app.use('/api/notes', noteRoutes);
 app.use('/api/graph', graphRoutes);
 app.use('/api/logs', logRoutes);
 app.use('/api/leaderboard', leaderboardRoutes);
+app.use('/api/ai', aiRoutes);
 
 // 404
-app.use((req, res) => res.status(404).json({ error: 'Not found' }));
+app.use((req, res) => res.status(404).json({ error: 'Không tìm thấy đường dẫn' }));
 
 // Error handler
 app.use((err, req, res, next) => {
@@ -68,6 +71,16 @@ async function connectDatabases() {
     results.neo4j = 'ok';
   } catch (e) {
     results.neo4j = `fail: ${e.message}`;
+  }
+
+  // Rang buoc UNIQUE + index cho cac thuoc tinh MERGE (P0.6). Loi o day chi canh bao.
+  if (results.neo4j === 'ok') {
+    try {
+      await graphService.ensureConstraints();
+      results.neo4jConstraints = 'ok';
+    } catch (e) {
+      results.neo4jConstraints = `fail: ${e.message}`;
+    }
   }
 
   console.log('[BOOTSTRAP] Database status:', results);

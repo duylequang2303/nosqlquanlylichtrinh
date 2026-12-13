@@ -112,6 +112,12 @@
 *.pem
 *.key
 
+# Seed handoff file (sinh ra boi npm run seed:mongo, chua ObjectId cua may dang chay)
+database/seed-demo.json
+
+# Backup output (sinh ra boi scripts/db-admin.sh)
+backups/
+
 # Temporary files
 *.tmp
 *.temp
@@ -175,3 +181,6 @@
 *.lz
 *.lzma
 *.iso
+
+# Nhat ky khong dua len GitHub
+backend/.env.bak-*

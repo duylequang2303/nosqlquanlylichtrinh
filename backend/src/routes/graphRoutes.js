@@ -1,9 +1,27 @@
 import { Router } from 'express';
+import Event from '../models/Event.js';
 import graphService from '../services/graphService.js';
 import { requireAuth } from '../middleware/auth.js';
 
 const router = Router();
 router.use(requireAuth);
+
+// Nhan pho bien (de goi y so thich nhanh)
+router.get('/tags', async (req, res, next) => {
+  try {
+    const limit = Math.min(Number(req.query.limit) || 12, 30);
+    const rows = await Event.aggregate([
+      { $unwind: '$tags' },
+      { $match: { tags: { $type: 'string', $ne: '' } } },
+      { $group: { _id: '$tags', count: { $sum: 1 } } },
+      { $sort: { count: -1, _id: 1 } },
+      { $limit: limit },
+    ]);
+    res.json(rows.map((r) => ({ tag: r._id, count: r.count })));
+  } catch (err) {
+    next(err);
+  }
+});
 
 // Goi y su kien theo so thich
 router.get('/suggest-events', async (req, res, next) => {

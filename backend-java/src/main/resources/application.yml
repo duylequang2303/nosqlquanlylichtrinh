@@ -1,0 +1,42 @@
+server:
+  port: ${SERVER_PORT:3001}
+
+spring:
+  application:
+    name: nosql-schedule
+  data:
+    mongodb:
+      uri: ${MONGO_URI:mongodb://localhost:27017/schedule_reminder}
+      auto-index-creation: false
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+  cassandra:
+    contact-points: ${CASSANDRA_CONTACT_POINTS:127.0.0.1}
+    port: ${CASSANDRA_PORT:9042}
+    local-datacenter: ${CASSANDRA_DATACENTER:datacenter1}
+    keyspace-name: ${CASSANDRA_KEYSPACE:schedule_reminder}
+    schema-action: none
+    request:
+      consistency: LOCAL_QUORUM
+  neo4j:
+    uri: ${NEO4J_URI:bolt://localhost:7687}
+    authentication:
+      username: ${NEO4J_USER:neo4j}
+      password: ${NEO4J_PASSWORD:password123}
+
+app:
+  jwt:
+    secret: ${JWT_SECRET:dev-secret-change-me-0123456789abcdef}
+    ttl-seconds: ${JWT_TTL_SECONDS:86400}
+  admin:
+    username: ${ADMIN_USERNAME:admin}
+    password: ${ADMIN_PASSWORD:admin123}
+  backup:
+    script: ${BACKUP_SCRIPT:../scripts/db-admin.sh}
+
+logging:
+  level:
+    root: INFO
+    org.springframework.data.cassandra: WARN
+    org.neo4j.driver: WARN

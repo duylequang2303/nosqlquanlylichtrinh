@@ -36,22 +36,30 @@ export const api = {
   me: () => request('/auth/me'),
 
   listEvents: () => request('/events'),
+  eventStats: () => request('/events/stats'),
   createEvent: (payload) => request('/events', { method: 'POST', body: payload }),
+  updateEvent: (id, payload) => request(`/events/${id}`, { method: 'PUT', body: payload }),
   completeEvent: (id) => request(`/events/${id}/complete`, { method: 'PATCH' }),
   deleteEvent: (id) => request(`/events/${id}`, { method: 'DELETE' }),
 
   listNotes: () => request('/notes'),
   createNote: (payload) => request('/notes', { method: 'POST', body: payload }),
+  updateNote: (id, payload) => request(`/notes/${id}`, { method: 'PUT', body: payload }),
+  deleteNote: (id) => request(`/notes/${id}`, { method: 'DELETE' }),
 
   suggestEvents: () => request('/graph/suggest-events'),
   similarUsers: () => request('/graph/similar-users'),
   addInterest: (tag) => request('/graph/interest', { method: 'POST', body: { tag } }),
 
-  activityHistory: () => request('/logs/history'),
+  activityHistory: (limit = 50) => request(`/logs/history?limit=${limit}`),
+  activityHistoryByAction: (action, limit = 50) =>
+    request(`/logs/history/${encodeURIComponent(action)}?limit=${limit}`),
   dailyStats: () => request('/logs/daily-stats'),
 
-  leaderboard: () => request('/leaderboard'),
   myPoints: () => request('/leaderboard/me'),
+
+  popularTags: () => request('/graph/tags'),
+  aiSuggestions: () => request('/ai/suggestions', { method: 'POST' }),
 };
 
 export default api;

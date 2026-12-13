@@ -48,8 +48,56 @@ services:
     environment:
       - NEO4J_AUTH=neo4j/password123
       - NEO4J_PLUGINS=["apoc"]
+      - NEO4J_apoc_export_file_enabled=true
+      - NEO4J_apoc_import_file_enabled=true
     volumes:
       - neo4j_data:/data
+    restart: unless-stopped
+
+  redisinsight:
+    image: redis/redisinsight:3.10.2
+    container_name: sr_redisinsight
+    ports:
+      - '8001:5540'
+    volumes:
+      - redisinsight_data:/data
+    depends_on:
+      - redis
+    healthcheck:
+      test: ['CMD-SHELL', 'node -e "fetch(\"http://127.0.0.1:5540/api/health/\").then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"']
+      interval: 20s
+      timeout: 10s
+      retries: 10
+    restart: unless-stopped
+
+  kassandra:
+    image: hedayati/kassandra:1.6.0
+    container_name: sr_kassandra
+    ports:
+      - '8002:8501'
+    volumes:
+      - kassandra_data:/root/.kassandra
+    depends_on:
+      - cassandra
+    healthcheck:
+      test: ['CMD-SHELL', 'node -e "fetch(\"http://localhost:8501/\").then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"']
+      interval: 20s
+      timeout: 10s
+      retries: 15
+    restart: unless-stopped
+
+  mongo-express:
+    image: mongo-express:1.0.2
+    container_name: sr_mongoexpress
+    ports:
+      - '8083:8081'
+    environment:
+      - ME_CONFIG_MONGODB_URL=${MONGO_EXPRESS_MONGODB_URL:-mongodb://mongodb:27017/}
+      - ME_CONFIG_BASICAUTH_USERNAME=${MONGO_EXPRESS_USER:-mongo}
+      - ME_CONFIG_BASICAUTH_PASSWORD=${MONGO_EXPRESS_PASSWORD:-mongo-express-2026}
+      - ME_CONFIG_SITE_BASEURL=/
+    depends_on:
+      - mongodb
     restart: unless-stopped
 
 volumes:
@@ -57,3 +105,5 @@ volumes:
   redis_data:
   cassandra_data:
   neo4j_data:
+  redisinsight_data:
+  kassandra_data:

@@ -1,4 +1,38 @@
+import { randomUUID } from 'node:crypto';
 import { getRedis } from '../config/redis.js';
+
+const RELEASE_LOCK_SCRIPT = `
+if redis.call('GET', KEYS[1]) == ARGV[1] then
+  return redis.call('DEL', KEYS[1])
+end
+return 0
+`;
+
+const EXTEND_LOCK_SCRIPT = `
+if redis.call('GET', KEYS[1]) == ARGV[1] then
+  return redis.call('EXPIRE', KEYS[1], tonumber(ARGV[2]))
+end
+return 0
+`;
+
+// Lay cac nhac den han va xoa khoi sorted set trong cung mot lan chay:
+// hai tien trinh cron khong the cung claim mot phan tu.
+const CLAIM_DUE_SCRIPT = `
+local ids = redis.call('ZRANGEBYSCORE', KEYS[1], '-inf', ARGV[1], 'LIMIT', 0, tonumber(ARGV[2]))
+local out = {}
+for i = 1, #ids do
+  local id = ids[i]
+  redis.call('ZREM', KEYS[1], id)
+  local payloadKey = KEYS[2] .. id
+  local raw = redis.call('GET', payloadKey)
+  if raw then
+    redis.call('DEL', payloadKey)
+  end
+  out[#out + 1] = id
+  out[#out + 1] = raw or ''
+end
+return out
+`;
 
 const PREFIX = {
   session: 'session:',
@@ -56,12 +90,29 @@ export const redisService = {
       .set(`reminder:payload:${reminderId}`, JSON.stringify(payload), 'EX', 60 * 60 * 24 * 7)
       .exec();
   },
-  async getDueReminders(nowMs) {
-    const ids = await getRedis().zrangebyscore(PREFIX.remindersDue, 0, nowMs);
+  async getDueReminders(nowMs, limit = 100) {
+    const flat = await getRedis().eval(
+      CLAIM_DUE_SCRIPT,
+      2,
+      PREFIX.remindersDue,
+      'reminder:payload:',
+      String(nowMs),
+      String(limit)
+    );
     const result = [];
-    for (const id of ids) {
-      const raw = await getRedis().get(`reminder:payload:${id}`);
-      result.push({ id, payload: raw ? JSON.parse(raw) : null });
+    for (let i = 0; i < flat.length; i += 2) {
+      const id = flat[i];
+      const raw = flat[i + 1];
+      let payload = null;
+      if (raw) {
+        try {
+          payload = JSON.parse(raw);
+        } catch (err) {
+          // Payload hong: tra null de tang xu ly co the loai bo an toan
+          payload = null;
+        }
+      }
+      result.push({ id, payload });
     }
     return result;
   },
@@ -69,23 +120,32 @@ export const redisService = {
     await getRedis().multi().zrem(PREFIX.remindersDue, reminderId).del(`reminder:payload:${reminderId}`).exec();
   },
 
-  // ---- Leaderboard (Sorted Set) ----
+  // ---- Diem nang suat ca nhan (Sorted Set) ----
   async addProductivityPoints(userId, points) {
     await getRedis().zincrby(PREFIX.leaderboard, points, userId);
   },
-  async getLeaderboard(top = 10) {
-    const rows = await getRedis().zrevrange(PREFIX.leaderboard, 0, top - 1, 'WITHSCORES');
-    const out = [];
-    for (let i = 0; i < rows.length; i += 2) {
-      out.push({ userId: rows[i], points: Number(rows[i + 1]) });
-    }
-    return out;
+  async getPoints(userId) {
+    const diem = await getRedis().zscore(PREFIX.leaderboard, userId);
+    return Number(diem) || 0;
   },
 
   // ---- Distributed job lock ----
   async acquireLock(name, ttlSeconds = 30) {
-    const res = await getRedis().set(PREFIX.jobLock + name, '1', 'NX', 'EX', ttlSeconds);
-    return res === 'OK';
+    const value = randomUUID();
+    const res = await getRedis().set(PREFIX.jobLock + name, value, 'NX', 'EX', ttlSeconds);
+    return res === 'OK' ? value : null;
+  },
+  // Chi xoa khoa neu value con dung la cua minh: khoa da het han va tien trinh khac
+  // vua lay duoc thi khong bi xoa nham.
+  async releaseLock(name, value) {
+    if (!value) return false;
+    const res = await getRedis().eval(RELEASE_LOCK_SCRIPT, 1, PREFIX.jobLock + name, value);
+    return res === 1;
+  },
+  async extendLock(name, value, ttlSeconds = 30) {
+    if (!value) return false;
+    const res = await getRedis().eval(EXTEND_LOCK_SCRIPT, 1, PREFIX.jobLock + name, value, String(ttlSeconds));
+    return res === 1;
   },
 };
 

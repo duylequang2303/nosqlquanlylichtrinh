@@ -1,25 +1,25 @@
 import { Router } from 'express';
+import mongoose from 'mongoose';
+import User from '../models/User.js';
 import redisService from '../services/redisService.js';
 import { requireAuth } from '../middleware/auth.js';
 
 const router = Router();
 
-// Leaderboard cong khai (khong can dang nhap)
-router.get('/', async (req, res, next) => {
-  try {
-    const top = Number(req.query.top) || 10;
-    res.json(await redisService.getLeaderboard(top));
-  } catch (err) {
-    next(err);
-  }
-});
-
-// Diem ca nhan
+// Diem nang suat cua chinh nguoi dang dang nhap (Redis sorted set, khong xep hang)
 router.get('/me', requireAuth, async (req, res, next) => {
   try {
-    const board = await redisService.getLeaderboard(1000);
-    const mine = board.find((b) => b.userId === req.userId);
-    res.json({ userId: req.userId, points: mine ? mine.points : 0 });
+    const points = await redisService.getPoints(req.userId);
+    let user = null;
+    if (mongoose.Types.ObjectId.isValid(req.userId)) {
+      user = await User.findById(req.userId).select('username fullName').lean();
+    }
+    res.json({
+      userId: req.userId,
+      username: user?.username || null,
+      displayName: user ? user.fullName || user.username : null,
+      points,
+    });
   } catch (err) {
     next(err);
   }
