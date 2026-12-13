@@ -49,6 +49,6 @@ Chạy `docker compose up -d` ở thư mục gốc để bật RedisInsight và 
 | MongoDB Compass 1.53.4 | mở từ menu hoặc `flatpak run com.mongodb.Compass` | `mongodb://localhost:27017/schedule_reminder` | không cần |
 | RedisInsight 3.10.2 | `http://localhost:8001` | host `redis`, port `6379`, database 0 | không cần |
 | Kassandra 1.6.0 | `http://localhost:8002` | host `cassandra`, port `9042`, datacenter `datacenter1` | không cần |
-| Neo4j Browser | `http://localhost:7474` | `bolt://localhost:7687` | `neo4j` / `password123` |
+| Neo4j Browser | `http://localhost:7474` | `bolt://localhost:7687` | `neo4j` / giá trị `NEO4J_PASSWORD` |
 
 Hướng dẫn chụp ảnh: `../docs/huong-dan-chup-anh.md`.
