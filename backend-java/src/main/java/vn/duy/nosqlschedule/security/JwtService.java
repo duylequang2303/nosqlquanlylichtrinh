@@ -19,6 +19,9 @@ public class JwtService {
 
     public JwtService(@Value("${app.jwt.secret}") String secret,
                       @Value("${app.jwt.ttl-seconds}") long ttlSeconds) {
+        if (secret == null || secret.isBlank()) {
+            throw new IllegalStateException("Thieu JWT_SECRET: bat buoc dat bien moi truong JWT_SECRET (khong co gia tri mac dinh)");
+        }
         try {
             byte[] hash = MessageDigest.getInstance("SHA-256").digest(secret.getBytes(StandardCharsets.UTF_8));
             this.key = Keys.hmacShaKeyFor(hash);

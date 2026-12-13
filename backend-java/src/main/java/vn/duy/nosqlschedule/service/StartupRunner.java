@@ -68,23 +68,32 @@ public class StartupRunner implements ApplicationRunner {
         }
 
         try {
-            User admin = userRepository.findByUsername(adminUsername).orElse(null);
-            if (admin == null) {
-                admin = new User();
-                admin.setUsername(adminUsername);
-                admin.setEmail(adminUsername + "@local");
-                admin.setPasswordHash(passwordEncoder.encode(adminPassword));
-                admin.setFullName("Quản trị hệ thống");
-                admin.setRole("ADMIN");
-                admin = userRepository.save(admin);
-                log.info("[BOOTSTRAP] Đã tạo tài khoản ADMIN '{}'", adminUsername);
-            } else if (!"ADMIN".equals(admin.getRole())) {
-                admin.setRole("ADMIN");
-                admin = userRepository.save(admin);
+            if (adminUsername == null || adminUsername.isBlank()
+                    || adminPassword == null || adminPassword.isBlank()) {
+                log.warn("[BOOTSTRAP] Bo qua tao ADMIN: chua dat ADMIN_PASSWORD (dat bien moi truong truoc khi chay)");
+            } else {
+                User admin = userRepository.findByUsername(adminUsername).orElse(null);
+                if (admin == null) {
+                    admin = new User();
+                    admin.setUsername(adminUsername);
+                    admin.setEmail(adminUsername + "@local");
+                    admin.setPasswordHash(passwordEncoder.encode(adminPassword));
+                    admin.setFullName("Quản trị hệ thống");
+                    admin.setRole("ADMIN");
+                    admin = userRepository.save(admin);
+                    log.info("[BOOTSTRAP] Đã tạo tài khoản ADMIN '{}'", adminUsername);
+                    graphService.upsertUser(admin.getId().toHexString(), admin.getUsername(), admin.getFullName());
+                } else if (!"ADMIN".equals(admin.getRole())) {
+                    // Khong tu nang quyen: tai khoan trung ten da ton tai tu truoc (co the do nguoi khac dang ky).
+                    log.warn("[BOOTSTRAP] Username '{}' da ton tai voi role={} — KHONG tu nang len ADMIN. "
+                            + "Neu day la admin that, doi role trong MongoDB thu cong.",
+                            adminUsername, admin.getRole());
+                } else {
+                    log.info("[BOOTSTRAP] Tai khoan ADMIN '{}' da ton tai, giu nguyen.", adminUsername);
+                }
             }
-            graphService.upsertUser(admin.getId().toHexString(), admin.getUsername(), admin.getFullName());
         } catch (Exception e) {
-            log.warn("[BOOTSTRAP] Không tạo được tài khoản ADMIN: {}", e.getMessage());
+            log.warn("[BOOTSTRAP] Không tao duoc tai khoan ADMIN: {}", e.getMessage());
         }
     }
 }
