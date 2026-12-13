@@ -68,7 +68,8 @@ public class AuthService {
             cassandraService.logLogin("unknown", null, null, false);
             throw new ApiException(HttpStatus.UNAUTHORIZED, "Sai tên đăng nhập hoặc mật khẩu");
         }
-        if (!passwordEncoder.matches(req.password(), user.getPasswordHash())) {
+        if (user.getPasswordHash() == null || !user.getPasswordHash().startsWith("$2")
+                || !passwordEncoder.matches(req.password(), user.getPasswordHash())) {
             cassandraService.logLogin(hex(user.getId()), null, null, false);
             throw new ApiException(HttpStatus.UNAUTHORIZED, "Sai tên đăng nhập hoặc mật khẩu");
         }
@@ -117,7 +118,8 @@ public class AuthService {
         redisService.setOtp(req.email(), code, 300);
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("ok", true);
-        out.put("devCode", code);
+        // OTP chỉ được trả ở môi trường dev cục bộ; production không bật OTP_RETURN_CODE.
+        if (Boolean.getBoolean("otp.returnCode")) out.put("devCode", code);
         return out;
     }
 

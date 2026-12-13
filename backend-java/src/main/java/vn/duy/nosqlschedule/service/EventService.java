@@ -63,6 +63,8 @@ public class EventService {
         }
 
         String sortField = isBlank(sort) ? "startAt" : sort;
+        java.util.Set<String> allowedSorts = java.util.Set.of("startAt", "endAt", "createdAt", "priority", "title");
+        if (!allowedSorts.contains(sortField)) sortField = "startAt";
         query.with(org.springframework.data.domain.Sort.by(sortField)).limit(200);
         List<Event> items = mongoTemplate.find(query, Event.class);
         if (useCache) redisService.cacheEvents(userId, items, 120);
@@ -99,13 +101,17 @@ public class EventService {
         if (body == null || isBlank(body.title()) || body.startAt() == null) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Thiếu tiêu đề hoặc thời gian bắt đầu");
         }
+        Instant endAt = body.endAt() == null ? body.startAt() : body.endAt();
+        if (endAt.isBefore(body.startAt())) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Thời gian kết thúc phải sau thời gian bắt đầu");
+        }
         Event event = new Event();
         event.setUserId(userId);
         event.setTitle(body.title());
         event.setDescription(body.description() == null ? "" : body.description());
         event.setLocation(body.location() == null ? "" : body.location());
         event.setStartAt(body.startAt());
-        event.setEndAt(body.endAt() == null ? body.startAt() : body.endAt());
+        event.setEndAt(endAt);
         event.setAllDay(Boolean.TRUE.equals(body.allDay()));
         event.setCategoryId(body.categoryId());
         event.setTags(body.tags() == null ? List.of() : body.tags());
@@ -124,6 +130,7 @@ public class EventService {
 
         Map<String, Object> message = new LinkedHashMap<>();
         message.put("type", "event_created");
+        message.put("userId", userId);
         message.put("eventId", hex(event.getId()));
         message.put("title", event.getTitle());
         message.put("at", Instant.now().toString());
@@ -152,6 +159,14 @@ public class EventService {
         if (body.checklist() != null) event.setChecklist(body.checklist());
         if (body.attachments() != null) event.setAttachments(body.attachments());
 
+        if (isBlank(event.getTitle())) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Thiếu tiêu đề sự kiện");
+        }
+        if (event.getStartAt() != null && event.getEndAt() != null
+                && event.getEndAt().isBefore(event.getStartAt())) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Thời gian kết thúc phải sau thời gian bắt đầu");
+        }
+
         event = eventRepository.save(event);
         redisService.invalidateEvents(userId);
         reminderService.scheduleEventReminders(event);
@@ -160,6 +175,7 @@ public class EventService {
 
         Map<String, Object> message = new LinkedHashMap<>();
         message.put("type", "event_updated");
+        message.put("userId", userId);
         message.put("eventId", hex(event.getId()));
         message.put("status", event.getStatus());
         message.put("title", event.getTitle());
@@ -189,12 +205,14 @@ public class EventService {
         }
 
         redisService.invalidateEvents(userId);
+        reminderService.cancelEventReminders(event);
         int points = "high".equals(event.getPriority()) ? 15 : "low".equals(event.getPriority()) ? 5 : 10;
         redisService.addPoints(userId, points);
         cassandraService.logActivity(userId, "complete_event", hex(event.getId()), Map.of("points", points));
 
         Map<String, Object> message = new LinkedHashMap<>();
         message.put("type", "event_status_changed");
+        message.put("userId", userId);
         message.put("eventId", hex(event.getId()));
         message.put("status", "done");
         message.put("title", event.getTitle());
@@ -225,6 +243,7 @@ public class EventService {
 
         Map<String, Object> message = new LinkedHashMap<>();
         message.put("type", "event_deleted");
+        message.put("userId", userId);
         message.put("eventId", hex(oid));
         message.put("at", Instant.now().toString());
         notifier.broadcast(message);
@@ -234,10 +253,12 @@ public class EventService {
     private void syncGraph(Event event, boolean replaceTags) {
         try {
             graphService.upsertEvent(hex(event.getId()), event.getUserId(), event.getTitle(), event.getStartAt());
+            java.util.List<String> cleanTags = event.getTags() == null ? List.of()
+                    : event.getTags().stream().filter(t -> t != null && !t.isBlank()).distinct().toList();
             if (replaceTags) {
-                graphService.replaceEventTags(hex(event.getId()), event.getTags());
+                graphService.replaceEventTags(hex(event.getId()), cleanTags);
             } else {
-                for (String tag : event.getTags()) {
+                for (String tag : cleanTags) {
                     graphService.upsertTag(tag);
                     graphService.linkEventTag(hex(event.getId()), tag);
                 }

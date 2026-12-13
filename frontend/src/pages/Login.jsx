@@ -26,7 +26,7 @@ export default function Login({ onLoggedIn }) {
         await api.register(form);
         await api.login({ username: form.username, password: form.password });
       }
-      onLoggedIn();
+      await onLoggedIn();
     } catch (err) {
       setError(err.message);
     } finally {

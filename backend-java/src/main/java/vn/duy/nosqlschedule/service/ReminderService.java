@@ -24,7 +24,7 @@ public class ReminderService {
     private final ObjectMapper objectMapper;
 
     public void scheduleEventReminders(Event event) {
-        if (event.getStartAt() == null) return;
+        if (event.getStartAt() == null || event.getReminders() == null) return;
         long startAt = event.getStartAt().toEpochMilli();
         for (Event.Reminder reminder : event.getReminders()) {
             if (reminder.getMinutesBefore() == null) continue;

@@ -34,6 +34,10 @@ app:
     password: ${ADMIN_PASSWORD:admin123}
   backup:
     script: ${BACKUP_SCRIPT:../scripts/db-admin.sh}
+  ai:
+    base-url: ${AI_BASE_URL:https://tokenharbor.ai/v1}
+    model: ${AI_MODEL:deepseek-v4.1-flash:free}
+    api-key: ${AI_API_KEY:}
 
 logging:
   level:

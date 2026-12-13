@@ -57,6 +57,7 @@ public class GraphService {
     }
 
     public void upsertTag(String name) {
+        if (name == null || name.isBlank()) return;
         run("MERGE (t:Tag {name: $name})", Map.of("name", name));
     }
 
@@ -89,6 +90,7 @@ public class GraphService {
     }
 
     public void interestedIn(String userId, String tagName) {
+        if (tagName == null || tagName.isBlank()) return;
         run("MERGE (t:Tag {name: $tagName})", Map.of("tagName", tagName));
         run("""
                 MATCH (u:User {id: $userId}), (t:Tag {name: $tagName})
@@ -126,7 +128,7 @@ public class GraphService {
                 """, Map.of("eventId", eventId, "limit", limit));
     }
 
-    public List<Map<String, Object>> usernamesByIds(List<String> ids) {
+        public List<Map<String, Object>> usernamesByIds(List<String> ids) {
         if (ids == null || ids.isEmpty()) return List.of();
         return run("""
                 MATCH (u:User) WHERE u.id IN $ids

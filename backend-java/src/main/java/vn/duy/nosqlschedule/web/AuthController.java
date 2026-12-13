@@ -35,7 +35,11 @@ public class AuthController {
 
     @GetMapping("/me")
     public Object me(Authentication auth) {
-        return authService.me(auth.getName());
+        Object user = authService.me(auth.getName());
+        if (user == null) {
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "Phiên không hợp lệ");
+        }
+        return user;
     }
 
     @PostMapping("/otp/request")

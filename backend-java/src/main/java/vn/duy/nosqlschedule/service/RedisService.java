@@ -64,8 +64,9 @@ public class RedisService {
     public void scheduleReminder(String reminderId, long runAtMs, Object payload) {
         try {
             redis.opsForZSet().add(RedisKeys.REMINDERS_DUE, reminderId, runAtMs);
+            long ttlMs = Math.max(runAtMs - System.currentTimeMillis(), 60_000L) + 86_400_000L;
             redis.opsForValue().set(RedisKeys.REMINDER_PAYLOAD + reminderId,
-                    objectMapper.writeValueAsString(payload), Duration.ofDays(7));
+                    objectMapper.writeValueAsString(payload), Duration.ofMillis(ttlMs));
         } catch (Exception ignored) {
         }
     }
@@ -89,6 +90,8 @@ public class RedisService {
     }
 
     public List<Map<String, Object>> leaderboard(int top) {
+        if (top <= 0) return new ArrayList<>();
+        top = Math.min(top, 1000);
         Set<ZSetOperations.TypedTuple<String>> tuples =
                 redis.opsForZSet().reverseRangeWithScores(RedisKeys.LEADERBOARD, 0, top - 1);
         List<Map<String, Object>> out = new ArrayList<>();
