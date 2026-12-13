@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import mongoose from 'mongoose';
 import Event from '../models/Event.js';
 import graphService from '../services/graphService.js';
 import { requireAuth } from '../middleware/auth.js';
@@ -48,6 +49,9 @@ router.get('/similar-users', async (req, res, next) => {
 // Su kien lien quan
 router.get('/related-events/:eventId', async (req, res, next) => {
   try {
+    if (!mongoose.isValidObjectId(req.params.eventId)) {
+      return res.status(400).json({ error: 'Mã sự kiện không hợp lệ' });
+    }
     const limit = Number(req.query.limit) || 10;
     const data = await graphService.relatedEvents(req.params.eventId, limit);
     res.json(data);
@@ -59,7 +63,9 @@ router.get('/related-events/:eventId', async (req, res, next) => {
 // Danh dau quan tam tag
 router.post('/interest', async (req, res, next) => {
   try {
-    await graphService.interestedIn(req.userId, req.body.tag);
+    const tag = String(req.body?.tag || '').trim();
+    if (!tag) return res.status(400).json({ error: 'Thiếu nhãn quan tâm' });
+    await graphService.interestedIn(req.userId, tag);
     res.json({ ok: true });
   } catch (err) {
     next(err);
@@ -69,7 +75,14 @@ router.post('/interest', async (req, res, next) => {
 // Theo doi user khac
 router.post('/follow/:userId', async (req, res, next) => {
   try {
-    await graphService.follow(req.userId, req.params.userId);
+    const targetId = req.params.userId;
+    if (!mongoose.isValidObjectId(targetId)) {
+      return res.status(400).json({ error: 'Mã người dùng không hợp lệ' });
+    }
+    if (targetId === req.userId) {
+      return res.status(400).json({ error: 'Không thể tự theo dõi chính mình' });
+    }
+    await graphService.follow(req.userId, targetId);
     res.json({ ok: true });
   } catch (err) {
     next(err);
@@ -79,6 +92,9 @@ router.post('/follow/:userId', async (req, res, next) => {
 // Tim duong ket noi
 router.get('/connection/:userId', async (req, res, next) => {
   try {
+    if (!mongoose.isValidObjectId(req.params.userId)) {
+      return res.status(400).json({ error: 'Mã người dùng không hợp lệ' });
+    }
     const data = await graphService.findConnection(req.userId, req.params.userId);
     res.json(data);
   } catch (err) {

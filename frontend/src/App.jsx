@@ -6,6 +6,7 @@ import Notes from './pages/Notes.jsx';
 import Suggestions from './pages/Suggestions.jsx';
 import Activity from './pages/Activity.jsx';
 import { BrandMark, icons } from './components/ui.jsx';
+import { gioDayDu } from './lib/format.js';
 
 const TABS = [
   { key: 'events', label: 'Lịch trình', desc: 'Sự kiện, nhắc nhở và mức ưu tiên', icon: 'calendar', component: Events },
@@ -26,6 +27,9 @@ export default function App() {
   const [user, setUser] = useState(null);
   const [tab, setTab] = useState('events');
   const [checking, setChecking] = useState(true);
+  const [reminders, setReminders] = useState([]);
+  const [bellOpen, setBellOpen] = useState(false);
+  const [seenCount, setSeenCount] = useState(0);
 
   async function bootstrap() {
     if (!localStorage.getItem('token')) {
@@ -46,6 +50,29 @@ export default function App() {
   useEffect(() => {
     bootstrap();
   }, []);
+
+  useEffect(() => {
+    if (!authed) {
+      setReminders([]);
+      setBellOpen(false);
+      return;
+    }
+    let cancelled = false;
+    async function fetchReminders() {
+      try {
+        const rows = await api.activityHistoryByAction('reminder_sent', 10);
+        if (!cancelled && Array.isArray(rows)) setReminders(rows);
+      } catch {
+        // Ignore background polling errors
+      }
+    }
+    fetchReminders();
+    const timer = setInterval(fetchReminders, 30000);
+    return () => {
+      cancelled = true;
+      clearInterval(timer);
+    };
+  }, [authed]);
 
   async function handleLoggedIn() {
     const me = await api.me();
@@ -175,9 +202,71 @@ export default function App() {
             <h1 className="text-2xl font-extrabold text-slate-900 sm:text-[32px]">{active.label}</h1>
             <p className="mt-1 text-sm text-slate-500">{active.desc}</p>
           </div>
-          <span className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-500 capitalize shadow-sm">
-            {homNay}
-          </span>
+          <div className="flex items-center gap-2">
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => {
+                  const next = !bellOpen;
+                  setBellOpen(next);
+                  if (next) setSeenCount(reminders.length);
+                }}
+                className="relative inline-flex h-8 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3 text-xs font-medium text-slate-600 shadow-sm transition hover:border-slate-300 hover:text-slate-900"
+                aria-label="Thông báo nhắc nhở"
+              >
+                {icons.bell}
+                <span>Nhắc nhở</span>
+                {reminders.length > seenCount && (
+                  <span className="inline-flex size-4 items-center justify-center rounded-full bg-rose-500 text-[10px] font-bold text-white">
+                    {reminders.length - seenCount}
+                  </span>
+                )}
+              </button>
+              {bellOpen && (
+                <div className="card absolute right-0 z-50 mt-2 w-80 overflow-hidden border border-slate-200 bg-white p-0 shadow-xl">
+                  <div className="flex items-center justify-between border-b border-slate-100 px-4 py-2.5">
+                    <span className="text-xs font-bold text-slate-800">Nhắc nhở đã gửi</span>
+                    <button
+                      type="button"
+                      className="text-[11px] font-medium text-slate-400 hover:text-slate-700"
+                      onClick={() => setBellOpen(false)}
+                    >
+                      Đóng
+                    </button>
+                  </div>
+                  <div className="max-h-72 divide-y divide-slate-100 overflow-y-auto">
+                    {reminders.length === 0 ? (
+                      <p className="px-4 py-6 text-center text-xs text-slate-500">Chưa có nhắc nhở nào được kích hoạt.</p>
+                    ) : (
+                      reminders.map((r, idx) => {
+                        let meta = {};
+                        try {
+                          meta = r.metadata ? JSON.parse(r.metadata) : {};
+                        } catch {
+                          meta = {};
+                        }
+                        return (
+                          <div key={idx} className="px-4 py-2.5 text-xs">
+                            <p className="font-semibold text-slate-800">
+                              {meta.title || `Sự kiện #${r.target_id || ''}`}
+                            </p>
+                            <p className="mt-0.5 text-slate-500">
+                              {meta.minutesBefore ? `Nhắc trước ${meta.minutesBefore} phút` : 'Đã gửi nhắc nhở'}
+                              {meta.channel ? ` · ${meta.channel}` : ''}
+                            </p>
+                            <p className="mt-0.5 text-[11px] text-slate-400">{gioDayDu(r.event_time)}</p>
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+            <span className="rounded-full border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-500 capitalize shadow-sm">
+              {homNay}
+            </span>
+          </div>
         </header>
 
         <main className="mx-auto max-w-5xl px-4 pb-16 sm:px-6 lg:px-8">

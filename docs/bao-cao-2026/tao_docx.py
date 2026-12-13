@@ -3,6 +3,7 @@
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 from docx import Document
@@ -61,7 +62,7 @@ TABLES = [
     ("3.11", "Các nhóm API chính"),
     ("4.1", "Công nghệ và phiên bản"),
     ("5.1", "Môi trường kiểm thử"),
-    ("5.2", "Kết quả 19 kịch bản kiểm thử API"),
+    ("5.2", "Kết quả 19 kịch bản kiểm thử API cốt lõi (T1–T19)"),
     ("5.3", "Các lỗi chính đã sửa trong quá trình phát triển"),
     ("B.1", "Danh sách endpoint"),
     ("D.1", "Tóm tắt quyết định thiết kế"),
@@ -184,17 +185,20 @@ def footer(doc):
         set_run_font(r2, 11.5)
 
 
-def inline(paragraph, text, size=13):
-    parts = re.split(r"(\*\*.+?\*\*)", text)
+def inline(paragraph, text, size=13, bold_default=None):
+    parts = re.split(r"(\*\*.+?\*\*|`.+?`)", text)
     for part in parts:
         if not part:
             continue
         if part.startswith("**") and part.endswith("**"):
             r = paragraph.add_run(part[2:-2])
             set_run_font(r, size, bold=True)
+        elif part.startswith("`") and part.endswith("`"):
+            r = paragraph.add_run(part[1:-1])
+            set_run_font(r, max(size - 1, 9.5), bold=bold_default, name="Consolas")
         else:
             r = paragraph.add_run(part)
-            set_run_font(r, size)
+            set_run_font(r, size, bold=bold_default)
 
 
 def para(doc, text, align=WD_ALIGN_PARAGRAPH.JUSTIFY, size=13, first=1.27,
@@ -243,8 +247,7 @@ def add_table(doc, caption, rows):
             p.paragraph_format.space_before = Pt(2)
             p.paragraph_format.line_spacing = 1.15
             txt = row[j] if j < len(row) else ""
-            run = p.add_run(txt)
-            set_run_font(run, 11 if cols >= 4 else 11.5, bold=(i == 0))
+            inline(p, txt, 11 if cols >= 4 else 11.5, bold_default=(i == 0))
             if j == 0:
                 p.alignment = WD_ALIGN_PARAGRAPH.LEFT
             if i == 0:
@@ -650,18 +653,21 @@ def main():
         with open(cache, encoding="utf-8") as f:
             pages = json.load(f)
     build(pages)
-    pdf = to_pdf()
-    for _ in range(3):
-        new = detect_pages(pdf, all_entries())
-        if new == pages:
-            break
-        pages = new
-        with open(cache, "w", encoding="utf-8") as f:
-            json.dump(pages, f, ensure_ascii=False, indent=1)
-        build(pages)
+    if shutil.which("soffice") and shutil.which("pdfinfo") and shutil.which("pdftotext"):
         pdf = to_pdf()
-        print("đã cập nhật mục lục:", len(pages), "mục")
-    print("PDF:", pdf)
+        for _ in range(3):
+            new = detect_pages(pdf, all_entries())
+            if new == pages:
+                break
+            pages = new
+            with open(cache, "w", encoding="utf-8") as f:
+                json.dump(pages, f, ensure_ascii=False, indent=1)
+            build(pages)
+            pdf = to_pdf()
+            print("đã cập nhật mục lục:", len(pages), "mục")
+        print("PDF:", pdf)
+    else:
+        print("bỏ qua cập nhật số trang PDF (không có soffice/pdfinfo)")
 
 
 if __name__ == "__main__":

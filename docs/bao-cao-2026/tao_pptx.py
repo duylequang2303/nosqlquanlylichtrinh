@@ -147,7 +147,7 @@ for i, (h1, h2, db) in enumerate(items):
        align=PP_ALIGN.RIGHT)
 shape(s, MSO_SHAPE.ROUNDED_RECTANGLE, 9.45, 2.45, 2.95, 3.45, WHITE, MID, 1.4, 0.06)
 tx(s, "MỤC TIÊU", 9.7, 2.62, 2.5, 0.35, size=14, bold=True, color=BLUE)
-tx(s, "Quản lý lịch, ghi chú\nNhắc nhở tự động\nGợi ý việc bằng AI\nBốn CSDL, một API\n19/19 kiểm thử đạt",
+tx(s, "Quản lý lịch, ghi chú\nNhắc nhở tự động\nGợi ý việc bằng AI\nBốn CSDL, một API\n33 kịch bản kiểm thử",
    9.7, 3.05, 2.5, 2.8, size=14, spacing=1.55)
 tx(s, "Một cơ sở dữ liệu quan hệ duy nhất sẽ phải chịu thiệt ở một trong bốn nhu cầu trên.",
    0.9, 6.45, 11.3, 0.35, size=12, italic=True, color=GREY)
@@ -184,7 +184,7 @@ card(s, 0.9, 1.95, 5.65, 4.35, "Cassandra", "Cơ sở dữ liệu họ cột",
      "Vì sao:\n"
      "•  Ghi nối tiếp với khối lượng lớn\n"
      "•  Truy vấn luôn đi đúng một phân vùng\n"
-     "•  Không nằm trên đường phản hồi API")
+     "•  Ghi best-effort, không chặn MongoDB")
 card(s, 6.75, 1.95, 5.45, 4.35, "Neo4j", "Cơ sở dữ liệu đồ thị",
      "Lưu: User – Tag – Event.\n\n"
      "Cạnh: CREATED, TAGGED_WITH,\nINTERESTED_IN, FOLLOWS.\n\n"
@@ -214,7 +214,7 @@ tx(s, "Mục có thời gian trong quá khứ hoặc sai định dạng bị lo�
 
 # 7. Kết quả
 s = base("Kết quả và hướng phát triển", 7)
-stats = [("19/19", "kịch bản API đạt"), ("< 50 ms", "đọc danh sách từ cache"),
+stats = [("31/33", "kịch bản API đạt (19/19 lõi)"), ("< 50 ms", "đọc danh sách từ cache"),
          ("4", "cơ sở dữ liệu chạy cùng"), ("1 lần", "cộng điểm cho mỗi việc")]
 for i, (big, small) in enumerate(stats):
     left = 0.9 + i * 2.92
@@ -224,15 +224,15 @@ for i, (big, small) in enumerate(stats):
     tx(s, small, left + 0.08, 2.82, 2.6, 0.5, size=11.5, color=GREY,
        align=PP_ALIGN.CENTER)
 tx(s, "Đã làm được", 0.9, 3.85, 6, 0.35, size=16, bold=True, color=BLUE)
-tx(s, "•  Đăng nhập, sự kiện, lặp lại, ghi chú, nhắc nhở, gợi ý AI\n"
-      "•  Cache và khoá phân tán chạy đúng\n"
-      "•  Bộ kiểm thử tự động, có khôi phục dữ liệu",
+tx(s, "•  Đăng nhập, sự kiện, lặp lại, ghi chú, nhắc nhở, AI\n"
+      "•  Cache, khoá phân tán và đồng bộ Neo4j chạy đúng\n"
+      "•  Bộ kiểm thử 33 kịch bản, tự khôi phục dữ liệu",
    1.1, 4.25, 5.4, 1.6, size=13, spacing=1.25)
 tx(s, "Hạn chế và hướng phát triển", 6.9, 3.85, 5.3, 0.35, size=16, bold=True,
    color=RED)
-tx(s, "•  Chưa gửi email hay thông báo thật\n"
-      "•  Chưa tự xây lại đồ thị từ dữ liệu cũ\n"
-      "•  Thêm tìm kiếm, đồng bộ nhiều thiết bị",
+tx(s, "•  Chưa gửi email hay thông báo đẩy thật\n"
+      "•  Chưa có công cụ dựng lại đồ thị từ dữ liệu cũ\n"
+      "•  Đồng bộ nhiều thiết bị theo thời gian thực",
    7.1, 4.25, 5.1, 1.6, size=13, spacing=1.25)
 shape(s, MSO_SHAPE.RECTANGLE, 0.9, 6.15, 11.3, 0.02, RGBColor(0xD9, 0xD9, 0xD9))
 tx(s, "Bốn cơ sở dữ liệu, bốn vai trò rõ ràng, một API thống nhất.",

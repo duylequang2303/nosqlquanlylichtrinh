@@ -1,3 +1,5 @@
+import { useState } from 'react';
+
 export function Icon({ children, size = 18, className = '', strokeWidth = 1.7 }) {
   return (
     <svg
@@ -204,3 +206,79 @@ export function EmptyState({ text, action }) {
     </div>
   );
 }
+
+const DEFAULT_TAGS = ['hoc-tap', 'cong-viec', 'suc-khoe', 'the-thao', 'y-tuong', 'ca-nhan'];
+
+export function TagSelector({ selected = [], available = [], onChange }) {
+  const [custom, setCustom] = useState('');
+
+  const allTags = Array.from(
+    new Set([...selected, ...available, ...DEFAULT_TAGS].map((t) => t.trim()).filter(Boolean))
+  );
+
+  function toggleTag(tag) {
+    if (selected.includes(tag)) {
+      onChange(selected.filter((t) => t !== tag));
+    } else {
+      onChange([...selected, tag]);
+    }
+  }
+
+  function addCustom() {
+    const parts = custom
+      .split(',')
+      .map((t) => t.trim().replace(/^#/, ''))
+      .filter(Boolean);
+    if (parts.length === 0) return;
+    onChange(Array.from(new Set([...selected, ...parts])));
+    setCustom('');
+  }
+
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap gap-1.5">
+        {allTags.map((tag) => {
+          const active = selected.includes(tag);
+          return (
+            <button
+              key={tag}
+              type="button"
+              onClick={() => toggleTag(tag)}
+              className={`rounded-full border px-2.5 py-1 text-xs font-medium transition ${
+                active
+                  ? 'border-brand-400 bg-brand-50 text-brand-700 shadow-2xs'
+                  : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:bg-slate-50'
+              }`}
+            >
+              {active ? '✓ ' : ''}#{tag}
+            </button>
+          );
+        })}
+      </div>
+      <div className="flex gap-1.5">
+        <input
+          type="text"
+          className="input h-8 flex-1 text-xs"
+          placeholder="Thêm nhãn mới…"
+          value={custom}
+          onChange={(e) => setCustom(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              addCustom();
+            }
+          }}
+        />
+        <button
+          type="button"
+          onClick={addCustom}
+          className="btn btn-ghost h-8 px-3 text-xs"
+          disabled={!custom.trim()}
+        >
+          Thêm
+        </button>
+      </div>
+    </div>
+  );
+}
+

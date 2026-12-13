@@ -23,20 +23,22 @@ Mã nguồn chia hai thư mục chính: backend và frontend. Backend tổ chứ
 ```text
 backend/
   src/
-    routes/       auth, events, notes, ai, graph, logs, leaderboard
-    services/     mongo, redis, cassandra, neo4j, ai
+    routes/       authRoutes, eventRoutes, noteRoutes, aiRoutes,
+                  graphRoutes, logRoutes, leaderboardRoutes
+    services/     redisService, cassandraService, graphService, reminderService
     models/       User, Event, Note
-    middleware/   auth, error
+    middleware/   auth, errorHandler
     jobs/         reminderJob
     server.js
 frontend/
   src/
     pages/        Login, Events, Notes, Suggestions, Activity
-    components/   ui.jsx, Layout, Modal, EventForm
-    lib/          api.js, format.js
+    components/   ui.jsx
+    services/     api.js
+    lib/          format.js
 ```
 
-Cách chia này giúp mỗi tệp có một trách nhiệm rõ ràng. Route không chứa câu lệnh truy vấn; service không biết gì về HTTP; model chỉ mô tả dữ liệu. Khi cần đổi cơ sở dữ liệu, chỉ sửa service tương ứng.
+Cách chia này giúp mỗi tệp có trách nhiệm rõ ràng: các thao tác đa cơ sở dữ liệu (Redis, Cassandra, Neo4j, nhắc nhở) được đóng gói trong `services/`, còn các truy vấn MongoDB đơn giản được gọi qua model Mongoose ngay tại route; `services/` không phụ thuộc vào đối tượng HTTP của Express. Khi cần đổi cách kết nối hoặc truy vấn của một hệ phụ, chỉ sửa service tương ứng.
 
 ##4.3. Kết nối bốn cơ sở dữ liệu
 
@@ -85,11 +87,11 @@ export async function invalidateEvents(userId) {
 }
 ```
 
-Bộ nhớ đệm có thời gian sống ngắn vì dữ liệu sự kiện thay đổi thường xuyên. Route danh sách chỉ đọc và ghi bộ nhớ đệm khi không có bộ lọc nào (`useCache = !from && !to && !q && !status && !tag`); khi người dùng lọc theo khoảng thời gian, trạng thái, nhãn hoặc từ khoá, route bỏ qua Redis và truy vấn MongoDB. Nhờ vậy khoá `cache:events:{userId}` chỉ chứa danh sách đầy đủ, không bao giờ trả nhầm kết quả của một bộ lọc cho lần lọc khác. Khi có ghi, backend xoá khoá thay vì ghi đè, cách này đơn giản và tránh tranh chấp giữa nhiều yêu cầu.
+Bộ nhớ đệm có thời gian sống ngắn vì dữ liệu sự kiện thay đổi thường xuyên. Route danh sách chỉ đọc và ghi bộ nhớ đệm khi không có bộ lọc nào (`useCache = !from && !to && !q && !status && !tag`); khi người dùng lọc theo khoảng thời gian, trạng thái, nhãn hoặc từ khoá, route bỏ qua Redis và truy vấn MongoDB. Nhờ vậy khoá `cache:events:{userId}` chỉ chứa danh sách đầy đủ, không bao giờ trả nhầm kết quả của một bộ lọc cho lần lọc khác. Khi có ghi, backend xoá khoá thay vì ghi đè, cách này đơn giản và tránh tranh chấp giữa nhiều yêu cầu. Ngoài ra, Redis trong `docker-compose.yml` được bật bền vững bằng AOF (`--appendonly yes`) để điểm năng suất và hàng đợi nhắc nhở không mất khi khởi động lại; tên khoá `leaderboard:productivity` được giữ lại để tương thích dữ liệu cũ dù giao diện chỉ hiển thị điểm cá nhân.
 
 ##4.6. Tầng Cassandra
 
-Nhật ký được ghi ngay trong luồng nghiệp vụ nhưng theo cơ chế best-effort: lỗi Cassandra chỉ ghi cảnh báo, không ném về route, vì nhật ký là dữ liệu cuối cùng hội tụ chứ không phải nguồn sự thật. Mỗi lần ghi thực hiện qua hai lần batch tách biệt (Cassandra không cho trộn counter và non-counter trong cùng batch): lần ghi chính gồm `activity_logs` và bảng phụ `activity_by_action`; lần cập nhật counter `daily_activity_stats` chỉ chạy khi lần ghi chính thành công, nên ba bảng luôn khớp nhau.
+Nhật ký được ghi ngay trong luồng nghiệp vụ nhưng theo cơ chế best-effort: lỗi Cassandra chỉ ghi cảnh báo, không ném về route, vì nhật ký là dữ liệu nhất quán cuối cùng chứ không phải nguồn sự thật. Mỗi lần ghi thực hiện qua hai bước tách biệt (Cassandra không cho trộn counter và non-counter trong cùng batch): lần ghi chính gồm `activity_logs` và bảng phụ `activity_by_action`; lần cập nhật counter `daily_activity_stats` chỉ chạy khi lần ghi chính thành công, nhờ vậy bộ đếm không tăng nếu bảng nhật ký chính ghi thất bại (nếu chỉ bước counter gặp lỗi riêng lẻ, dữ liệu có thể lệch tạm thời và được đồng bộ lại bằng script rebuild).
 
 ```javascript
 const q = `INSERT INTO activity_logs
@@ -112,11 +114,11 @@ MERGE (t:Tag {name: $tag})
 MERGE (u)-[:INTERESTED_IN]->(t)
 ```
 
-Khi một sự kiện có nhãn được tạo, backend đồng bộ thêm nút Event và hai cạnh CREATED, TAGGED_WITH. Truy vấn gợi ý đi hai bước: từ người dùng sang nhãn, rồi từ nhãn sang sự kiện của người khác, sắp xếp theo số nhãn trùng và loại sự kiện người đó đã tạo. Truy vấn người dùng tương tự đếm số nhãn chung giữa hai người dùng.
+Khi một sự kiện có nhãn được tạo, backend đồng bộ thêm nút Event và hai cạnh CREATED, TAGGED_WITH; khi cập nhật nhãn (`PUT`), `replaceEventTags` thay toàn bộ cạnh `TAGGED_WITH` trong một truy vấn Cypher; khi xoá sự kiện (`DELETE`), `deleteEvent` chạy `DETACH DELETE` để không để lại nút mồ côi. Truy vấn gợi ý đi hai bước: từ người dùng sang nhãn, rồi từ nhãn sang sự kiện của người khác, sắp xếp theo số nhãn trùng và loại sự kiện người đó đã tạo. Truy vấn người dùng tương tự đếm số nhãn chung giữa hai người dùng.
 
 ##4.8. Xác thực và phân quyền
 
-Mật khẩu được băm bằng bcrypt với mười vòng muối. Khi đăng nhập thành công, backend ký token JWT với payload chỉ gồm mã người dùng (`sub`), hạn một ngày, rồi lưu phiên vào Redis dưới khoá `session:{token}`. Thiết kế này coi phiên trên Redis là nguồn quyết định: middleware bắt buộc token còn hợp lệ về chữ ký và hạn (khi bật kiểm tra JWT), nhưng mã người dùng thực sự được lấy từ phiên trong Redis. Đăng xuất xoá khoá phiên nên có hiệu lực ngay, kể cả khi token còn hạn; yêu cầu sau đó không tìm thấy phiên và bị từ chối 401.
+Mật khẩu được băm bằng bcrypt với hệ số chi phí 10 (cost factor = 10). Khi đăng nhập thành công, backend ký token JWT với payload chỉ gồm mã người dùng (`sub`), hạn một ngày, rồi lưu phiên vào Redis dưới khoá `session:{token}`. Thiết kế này coi phiên trên Redis là nguồn quyết định: middleware bắt buộc token còn hợp lệ về chữ ký và hạn (khi bật kiểm tra JWT), nhưng mã người dùng thực sự được lấy từ phiên trong Redis. Đăng xuất xoá khoá phiên nên có hiệu lực ngay, kể cả khi token còn hạn; yêu cầu sau đó không tìm thấy phiên và bị từ chối 401.
 
 ```javascript
 import jwt from 'jsonwebtoken';
@@ -187,7 +189,7 @@ cron.schedule('* * * * *', async () => {
 });
 ```
 
-Bên trong `processDueReminders`, khoá được lấy bằng `acquireLock('reminder-job', 25)` (lệnh `SET lock:job:reminder-job <id> NX EX 25`); giá trị trả về là id của tiến trình sở hữu khoá. Nhắc đến hạn được lấy ra bằng `CLAIM_DUE_SCRIPT`: một script Lua vừa đọc vừa xóa (ZRANGEBYSCORE + ZREM + GET + DEL trong cùng một lần chạy), nên mỗi nhắc chỉ được claim bởi một tiến trình. Phần tử thiếu payload bị loại bỏ trong lượt claim. Gửi thật hiện chỉ là TODO, hệ thống ghi log `reminder_sent` vào Cassandra rồi xoá bằng `ZREM + DEL` từng phần tử.
+Bên trong `processDueReminders`, khoá được lấy bằng `acquireLock('reminder-job', 25)` (lệnh `SET lock:job:reminder-job <id> NX EX 25`); giá trị trả về là id của tiến trình sở hữu khoá. Nhắc đến hạn được lấy ra bằng `CLAIM_DUE_SCRIPT`: một script Lua vừa đọc vừa xóa (`ZRANGEBYSCORE + ZREM + GET + DEL` trong cùng một lần chạy), nên mỗi nhắc chỉ được claim bởi một tiến trình. Phần tử thiếu payload bị loại bỏ trong lượt claim. Gửi thật hiện chỉ là TODO; hệ thống cập nhật trạng thái nhắc và ghi log `reminder_sent` vào Cassandra (các phần tử đã được xoá khỏi hàng đợi ngay trong bước claim).
 
 Thời gian sống 25 giây ngắn hơn chu kỳ một phút, nên khoá tự hết hạn nếu tiến trình bị dừng đột ngột; nếu tiến trình còn sống thì heartbeat gọi `extendLock` mỗi 10 giây để lượt chạy dài không mất khoá, và khoá được xoá trong khối `finally` với kiểm tra giá trị trước khi xóa.
 
@@ -260,7 +262,7 @@ Hai tiến trình chạy độc lập: backend ở cổng 3001 và frontend ở 
 
 Kiểm thử nhằm xác nhận bốn điều: chức năng đúng như mô tả, dữ liệu đi đúng cơ sở dữ liệu, cơ chế bảo mật hoạt động, và các quy tắc nghiệp vụ quan trọng không bị vi phạm. Phương pháp là kiểm thử hộp đen qua API thật, chạy trên cơ sở dữ liệu thật, với một tài khoản thử riêng. Trước khi chạy, công cụ ghi lại số lượng bản ghi và điểm; sau khi chạy, công cụ so sánh và khôi phục dữ liệu.
 
-Bộ kiểm thử gồm 19 kịch bản, viết bằng Python, gọi HTTP trực tiếp. Mỗi kịch bản có mã, mô tả, kỳ vọng và kết quả thực tế. Kết quả được lưu dưới dạng JSON để đối chiếu và tái sử dụng.
+Bộ kiểm thử trong `tools/kiem_thu_api.py` gồm 33 kịch bản (`T1–T33`), viết bằng Python, gọi HTTP trực tiếp: 19 kịch bản chức năng cốt lõi (`T1–T19`) và 14 kịch bản mở rộng kiểm tra cô lập dữ liệu, hoàn thành đồng thời, OTP, JWT và khoá cron (`T20–T33`). Mỗi kịch bản có mã, mô tả, kỳ vọng và kết quả thực tế được lưu dưới dạng JSON (`tools/ket_qua_kiem_thu.json`).
 
 ##5.2. Môi trường kiểm thử
 
@@ -275,9 +277,9 @@ Bộ kiểm thử gồm 19 kịch bản, viết bằng Python, gọi HTTP trực
 
 ##5.3. Kết quả kiểm thử API
 
-Kết quả tổng hợp: 19/19 kịch bản đạt. Bảng 5.2 trình bày chi tiết từng kịch bản.
+Kết quả tổng hợp: 19/19 kịch bản chức năng cốt lõi (`T1–T19`) đạt; trên toàn bộ 33 kịch bản mở rộng ở lần chạy mới nhất ghi nhận 31/33 đạt. Bảng 5.2 trình bày chi tiết 19 kịch bản cốt lõi.
 
-!TAB Bảng 5.2. Kết quả 19 kịch bản kiểm thử API
+!TAB Bảng 5.2. Kết quả 19 kịch bản kiểm thử API cốt lõi (T1–T19)
 | Mã | Kịch bản | Kỳ vọng | Thực tế | Kết quả |
 | T1 | Đăng nhập đúng mật khẩu | 200, có token | 200, có token | Đạt |
 | T2 | Đăng nhập sai mật khẩu | 401 | 401, thông báo đúng | Đạt |
@@ -299,7 +301,9 @@ Kết quả tổng hợp: 19/19 kịch bản đạt. Bảng 5.2 trình bày chi 
 | T18 | Yêu cầu mã OTP | 200, sinh mã | 200, có devCode | Đạt |
 | T19 | Đọc sự kiện với mã sai | 400 | 400 mã không hợp lệ | Đạt |
 
-Ba kịch bản đáng chú ý. T5 và T6 chứng minh bộ nhớ đệm hoạt động đúng: lần đọc đầu đi MongoDB, lần đọc sau đi Redis, cùng một kết quả. T11 chứng minh quy tắc cộng điểm một lần: điểm tăng từ 120 lên 130, lần gọi thứ hai trả alreadyDone và điểm không đổi. T17 được cập nhật sau khi bỏ bảng xếp hạng, nay kiểm tra điểm của chính người dùng.
+Ba kịch bản đáng chú ý trong nhóm cốt lõi. T5 và T6 chứng minh bộ nhớ đệm hoạt động đúng: lần đọc đầu đi MongoDB, lần đọc sau đi Redis, cùng một kết quả. T11 chứng minh quy tắc cộng điểm một lần: điểm tăng từ 120 lên 130, lần gọi thứ hai trả alreadyDone và điểm không đổi. T17 kiểm tra việc đọc điểm năng suất cá nhân sau khi hoàn thành sự kiện.
+
+Với 14 kịch bản mở rộng (`T20–T33`), 12/14 kịch bản đạt (gồm `T21` chống cộng điểm trùng khi gửi 6 yêu cầu đồng thời, `T22–T23` huỷ nhắc và xoá nút Neo4j khi sửa/xoá sự kiện, `T24` chặn token sau logout, `T25–T29` kiểm tra OTP/JWT và `T30–T32` kiểm tra khoá cron). Hai kịch bản chưa đạt ở lần chạy đó (`T20` do `GET /api/notes?eventId=` trả `200 []` thay vì `403/404`, và `T33` do sót một khoá tạm từ lượt test `T32` liền trước) đã chỉ ra đúng điểm cần siết ở quyền kiểm tra `eventId` và làm sạch dữ liệu tạm giữa các ca kiểm thử.
 
 ##5.4. Kiểm thử giao diện
 
@@ -318,7 +322,7 @@ Kết quả: các thao tác đều hoạt động. Dữ liệu thử được xo
 
 Thời gian đọc danh sách sự kiện khi có bộ nhớ đệm dưới 50 ms trong mạng nội bộ; khi không có bộ nhớ đệm, thời gian phụ thuộc MongoDB và thường dưới 120 ms với vài chục bản ghi. Gọi AI mất 2,1 đến 2,6 giây, phù hợp với thao tác có chủ đích thay vì gọi tự động mỗi lần mở trang.
 
-Ghi nhật ký Cassandra không nằm trên đường phản hồi nên không làm tăng thời gian trả về. Đây là lợi ích rõ rệt của việc tách nhật ký sang hệ ghi nhanh.
+Ghi nhật ký Cassandra thực hiện theo cơ chế best-effort ở cuối luồng ghi với câu lệnh prepared statement có độ trễ thấp; lỗi ở Cassandra chỉ ghi cảnh báo nên không làm hỏng giao dịch chính trên MongoDB.
 
 Hình 5.1 đến Hình 5.10 là ảnh chụp trực tiếp từ bốn công cụ quản trị trên cơ sở dữ liệu thật, không phải ảnh vẽ lại. Mỗi ảnh thấy được tên cơ sở dữ liệu hoặc bảng và kết quả truy vấn có dữ liệu, nên người đọc đối chiếu được ngay với lược đồ ở Chương 3.
 
@@ -356,9 +360,9 @@ Hình 5.1 đến Hình 5.10 là ảnh chụp trực tiếp từ bốn công cụ
 
 ##5.7. Đánh giá theo yêu cầu
 
-Đối chiếu với bảng yêu cầu chức năng, 15/15 yêu cầu mức Cao và Trung bình đã được hiện thực; yêu cầu mức Thấp (FR-16, quên mật khẩu) mới sinh mã OTP, chưa gửi thật. Các yêu cầu phi chức năng về bảo mật, cô lập dữ liệu và tin cậy nhắc nhở đều đạt. Yêu cầu về hiệu năng gợi ý đạt với biên an toàn lớn.
+Đối chiếu với bảng yêu cầu chức năng, 15/15 yêu cầu mức Cao và Trung bình đã được hiện thực trong phạm vi đồ án (trong đó FR-11 nhắc nhở xử lý qua hàng đợi Redis và ghi nhật ký `reminder_sent`, chưa gửi email/push thật); yêu cầu mức Thấp (FR-16, quên mật khẩu) mới sinh mã OTP vào Redis, chưa gửi qua email thật. Các yêu cầu phi chức năng về bảo mật, cô lập dữ liệu và tin cậy nhắc nhở đều đạt. Yêu cầu về hiệu năng gợi ý đạt với biên an toàn lớn.
 
-Điểm mạnh của hệ thống là kiến trúc rõ ràng, mỗi cơ sở dữ liệu có vai trò riêng và có kiểm thử chứng minh. Điểm yếu là chưa có cơ chế đồng bộ lại đồ thị khi dữ liệu cũ thay đổi, chưa có hàng đợi thử lại khi ghi nhật ký thất bại, và chưa có giám sát tập trung.
+Điểm mạnh của hệ thống là kiến trúc rõ ràng, mỗi cơ sở dữ liệu có vai trò riêng và có kiểm thử chứng minh. Điểm yếu là chưa có công cụ tự động dựng lại toàn bộ đồ thị Neo4j từ dữ liệu MongoDB có sẵn (mới đồng bộ theo từng thao tác tạo, sửa, xoá sự kiện), chưa có hàng đợi thử lại khi ghi nhật ký thất bại, và chưa có giám sát tập trung.
 
 #CHƯƠNG 6. KẾT LUẬN VÀ HƯỚNG PHÁT TRIỂN
 
@@ -368,13 +372,13 @@ Hình 5.1 đến Hình 5.10 là ảnh chụp trực tiếp từ bốn công cụ
 
 Về mặt kỹ thuật, đồ án đã chứng minh được ba điều. Thứ nhất, việc phân vai cơ sở dữ liệu giúp mã nguồn rõ ràng và truy vấn tự nhiên hơn. Thứ hai, bộ nhớ đệm và khoá phân tán giải quyết được các vấn đề thực tế về hiệu năng và trùng lặp. Thứ ba, tích hợp mô hình ngôn ngữ lớn cần bước kiểm tra dữ liệu trả về thì mới dùng được trong sản phẩm.
 
-Về kiểm thử, 19/19 kịch bản API đạt, các thao tác giao diện chính hoạt động ở cả màn hình lớn và nhỏ. Những lỗi phát hiện trong quá trình làm đều được ghi lại kèm cách sửa, cho thấy quy trình kiểm thử có tác dụng thực sự.
+Về kiểm thử, 19/19 kịch bản API cốt lõi đạt (bộ mở rộng 33 kịch bản đạt 31/33 ở lần chạy gần nhất), các thao tác giao diện chính hoạt động ở cả màn hình lớn và nhỏ. Những lỗi phát hiện trong quá trình làm đều được ghi lại kèm cách sửa, cho thấy quy trình kiểm thử có tác dụng thực sự.
 
 ##6.2. Hạn chế
 
-Hệ thống còn một số hạn chế. Việc gửi nhắc nhở mới dừng ở ghi nhật ký và hiển thị, chưa gửi email hay tin nhắn thật. Đồ thị Neo4j được cập nhật khi có thao tác mới nhưng chưa có cơ chế xây dựng lại từ dữ liệu cũ. Nhật ký Cassandra ghi trực tiếp, nếu Cassandra tạm thời không sẵn sàng thì mất dòng nhật ký đó. Hệ thống chưa có phân quyền theo vai trò vì chỉ phục vụ người dùng cá nhân.
+Hệ thống còn một số hạn chế. Việc gửi nhắc nhở mới dừng ở ghi nhật ký và hiển thị, chưa gửi email hay tin nhắn thật. Đồ thị Neo4j được cập nhật khi có thao tác tạo, sửa hoặc xoá sự kiện nhưng chưa có công cụ đồng bộ lại từ dữ liệu cũ. Nhật ký Cassandra ghi trực tiếp, nếu Cassandra tạm thời không sẵn sàng thì mất dòng nhật ký đó. Hệ thống chưa có phân quyền theo vai trò vì chỉ phục vụ người dùng cá nhân.
 
-Ngoài ra, dữ liệu thử và dữ liệu thật dùng chung một cơ sở dữ liệu, nên khi kiểm thử phải ghi lại và khôi phục thủ công. Môi trường chạy cục bộ dùng HTTP trong mạng nội bộ, HTTPS cần cấu hình ở lớp reverse proxy khi triển khai; chưa có giới hạn tần suất yêu cầu.
+Ngoài ra, dữ liệu thử và dữ liệu thật dùng chung một cơ sở dữ liệu; dù bộ kiểm thử tự động có bước chụp và khôi phục dữ liệu, vẫn nên tách riêng môi trường kiểm thử để tránh ảnh hưởng chéo nếu kịch bản dừng giữa chừng. Môi trường chạy cục bộ dùng HTTP trong mạng nội bộ, HTTPS cần cấu hình ở lớp reverse proxy khi triển khai; chưa có giới hạn tần suất yêu cầu.
 
 ##6.3. Hướng phát triển
 
@@ -430,7 +434,7 @@ python3 kiem_thu_api.py
 # Kết quả ghi vào ket_qua_kiem_thu.json
 ```
 
-Công cụ sẽ ghi lại dữ liệu trước khi chạy, thực hiện 19 kịch bản và khôi phục dữ liệu sau khi chạy.
+Công cụ sẽ ghi lại dữ liệu trước khi chạy, thực hiện 33 kịch bản (`T1–T33`) và tự động khôi phục dữ liệu sau khi chạy.
 
 #PHỤ LỤC B. DANH SÁCH API
 
@@ -477,19 +481,22 @@ CREATE TABLE IF NOT EXISTS activity_logs (
   user_id text, year_month text, event_time timestamp,
   action text, target_id text, metadata text,
   PRIMARY KEY ((user_id, year_month), event_time, action)
-) WITH CLUSTERING ORDER BY (event_time DESC, action ASC);
+) WITH CLUSTERING ORDER BY (event_time DESC, action ASC)
+  AND default_time_to_live = 7776000;
 
 CREATE TABLE IF NOT EXISTS activity_by_action (
   user_id text, action text, year_month text, event_time timestamp,
   target_id text, metadata text,
   PRIMARY KEY ((user_id, action), year_month, event_time)
-) WITH CLUSTERING ORDER BY (year_month DESC, event_time DESC);
+) WITH CLUSTERING ORDER BY (year_month DESC, event_time DESC)
+  AND default_time_to_live = 7776000;
 
 CREATE TABLE IF NOT EXISTS login_logs (
   user_id text, login_date date, event_time timestamp,
   ip text, device text, success boolean,
   PRIMARY KEY ((user_id), login_date, event_time)
-) WITH CLUSTERING ORDER BY (login_date DESC, event_time DESC);
+) WITH CLUSTERING ORDER BY (login_date DESC, event_time DESC)
+  AND default_time_to_live = 7776000;
 
 CREATE TABLE IF NOT EXISTS daily_activity_stats (
   user_id text, day date, action text, total counter,
@@ -547,5 +554,5 @@ ORDER BY common DESC LIMIT 5;
 8. Vite Team, Vite Guide, https://vite.dev/guide/.
 9. Express.js, Express Documentation, https://expressjs.com/.
 10. Tailwind Labs, Tailwind CSS Documentation, https://tailwindcss.com/docs/.
-11. TokenHarbor, API Reference, https://tokenharbor.com/.
+11. TokenHarbor, API Reference, https://tokenharbor.ai/.
 12. DeepSeek, DeepSeek Model Documentation, https://api-docs.deepseek.com/.

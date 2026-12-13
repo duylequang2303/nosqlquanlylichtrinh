@@ -49,9 +49,19 @@ router.get('/', async (req, res, next) => {
   }
 });
 
+async function validateOwnedEventId(eventId, userId) {
+  if (!eventId) return null;
+  if (!mongoose.isValidObjectId(eventId)) return 'Mã sự kiện gắn kèm không hợp lệ';
+  const owned = await Event.exists({ _id: eventId, userId });
+  return owned ? null : 'Không tìm thấy sự kiện gắn kèm';
+}
+
 router.post('/', async (req, res, next) => {
   try {
-    const note = await Note.create({ ...pickNoteFields(req.body), userId: req.userId });
+    const data = pickNoteFields(req.body);
+    const eventErr = await validateOwnedEventId(data.eventId, req.userId);
+    if (eventErr) return res.status(400).json({ error: eventErr });
+    const note = await Note.create({ ...data, userId: req.userId });
     await logActivity({ userId: req.userId, action: 'create_note', targetId: String(note._id) });
     res.status(201).json(note);
   } catch (err) {
@@ -61,9 +71,14 @@ router.post('/', async (req, res, next) => {
 
 router.put('/:id', async (req, res, next) => {
   try {
+    const data = pickNoteFields(req.body);
+    if (data.eventId !== undefined) {
+      const eventErr = await validateOwnedEventId(data.eventId, req.userId);
+      if (eventErr) return res.status(400).json({ error: eventErr });
+    }
     const note = await Note.findOneAndUpdate(
       { _id: req.params.id, userId: req.userId },
-      { $set: pickNoteFields(req.body) },
+      { $set: data },
       { new: true, runValidators: true }
     );
     if (!note) return res.status(404).json({ error: 'Không tìm thấy ghi chú' });

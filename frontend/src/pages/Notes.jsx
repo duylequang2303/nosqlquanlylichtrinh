@@ -1,22 +1,30 @@
 import { useEffect, useState } from 'react';
 import api from '../services/api.js';
 import { dinhDangNgay } from '../lib/format.js';
-import { EmptyState, ErrorAlert, Field } from '../components/ui.jsx';
+import { EmptyState, ErrorAlert, Field, TagSelector } from '../components/ui.jsx';
 
-const formRong = { title: '', content: '', tags: '', eventId: '' };
+const formRong = { title: '', content: '', tags: [], eventId: '' };
 
 export default function Notes() {
   const [items, setItems] = useState([]);
   const [events, setEvents] = useState([]);
+  const [popularTags, setPopularTags] = useState([]);
   const [form, setForm] = useState(formRong);
   const [editingId, setEditingId] = useState('');
   const [error, setError] = useState('');
+  const [confirmDeleteId, setConfirmDeleteId] = useState('');
+  const [tagFilter, setTagFilter] = useState('');
 
   async function load() {
     try {
-      const [notes, ev] = await Promise.all([api.listNotes(), api.listEvents()]);
+      const [notes, ev, pop] = await Promise.all([
+        api.listNotes(),
+        api.listEvents(),
+        api.popularTags().catch(() => []),
+      ]);
       setItems(notes);
       setEvents(ev.items || ev);
+      setPopularTags((pop || []).map((t) => t.tag).filter(Boolean));
     } catch (err) {
       setError(err.message);
     }
@@ -33,10 +41,7 @@ export default function Notes() {
       title: form.title,
       content: form.content,
       eventId: form.eventId || null,
-      tags: form.tags
-        .split(',')
-        .map((t) => t.trim())
-        .filter(Boolean),
+      tags: Array.isArray(form.tags) ? form.tags : [],
     };
     try {
       if (editingId) await api.updateNote(editingId, payload);
@@ -54,7 +59,7 @@ export default function Notes() {
     setForm({
       title: n.title || '',
       content: n.content || '',
-      tags: (n.tags || []).join(', '),
+      tags: Array.isArray(n.tags) ? n.tags : [],
       eventId: n.eventId || '',
     });
   }
@@ -74,9 +79,13 @@ export default function Notes() {
   }
 
   async function remove(id) {
-    if (!window.confirm('Xoá ghi chú này?')) return;
+    if (confirmDeleteId !== id) {
+      setConfirmDeleteId(id);
+      return;
+    }
     try {
       await api.deleteNote(id);
+      setConfirmDeleteId('');
       if (editingId === id) cancelEdit();
       load();
     } catch (err) {
@@ -88,6 +97,19 @@ export default function Notes() {
     const ev = events.find((e) => e._id === id);
     return ev ? ev.title : '';
   }
+
+  const attachedEvent = events.find((e) => e._id === form.eventId);
+  const availableTags = Array.from(
+    new Set([
+      ...(attachedEvent?.tags || []),
+      ...popularTags,
+      ...events.flatMap((e) => e.tags || []),
+      ...items.flatMap((n) => n.tags || []),
+    ])
+  );
+
+  const usedNoteTags = Array.from(new Set(items.flatMap((n) => n.tags || [])));
+  const filteredItems = tagFilter ? items.filter((n) => (n.tags || []).includes(tagFilter)) : items;
 
   return (
     <div className="grid gap-5 lg:grid-cols-[360px_1fr] lg:items-start">
@@ -132,14 +154,14 @@ export default function Notes() {
               ))}
             </select>
           </Field>
-          <Field label="Nhãn (cách nhau bằng dấu phẩy)">
-            <input
-              className="input"
-              placeholder="hoc-tap, y-tuong"
-              value={form.tags}
-              onChange={(e) => setForm({ ...form, tags: e.target.value })}
+          <div>
+            <span className="field-label">Nhãn (bấm để chọn)</span>
+            <TagSelector
+              selected={form.tags}
+              available={availableTags}
+              onChange={(nextTags) => setForm({ ...form, tags: nextTags })}
             />
-          </Field>
+          </div>
 
           <div className="flex gap-2 pt-1">
             <button className="btn btn-primary flex-1" type="submit">
@@ -154,12 +176,51 @@ export default function Notes() {
         </form>
       </div>
 
-      <div>
-        {items.length === 0 ? (
-          <EmptyState text="Chưa có ghi chú nào." />
+      <div className="space-y-4">
+        {usedNoteTags.length > 0 && (
+          <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setTagFilter('')}
+              className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
+                !tagFilter
+                  ? 'border-brand-400 bg-brand-50 text-brand-700'
+                  : 'border-slate-200 bg-white text-slate-500 hover:text-slate-800'
+              }`}
+            >
+              Tất cả ({items.length})
+            </button>
+            {usedNoteTags.map((t) => (
+              <button
+                key={t}
+                type="button"
+                onClick={() => setTagFilter(tagFilter === t ? '' : t)}
+                className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
+                  tagFilter === t
+                    ? 'border-brand-400 bg-brand-50 text-brand-700'
+                    : 'border-slate-200 bg-white text-slate-500 hover:text-slate-800'
+                }`}
+              >
+                #{t}
+              </button>
+            ))}
+          </div>
+        )}
+
+        {filteredItems.length === 0 ? (
+          <EmptyState
+            text={tagFilter ? `Không có ghi chú nào mang nhãn #${tagFilter}.` : 'Chưa có ghi chú nào.'}
+            action={
+              tagFilter && (
+                <button className="btn btn-ghost" type="button" onClick={() => setTagFilter('')}>
+                  Xem tất cả
+                </button>
+              )
+            }
+          />
         ) : (
           <div className="grid gap-4">
-            {items.map((n) => (
+            {filteredItems.map((n) => (
               <article key={n._id} className="card flex flex-col p-5 transition hover:shadow-[0_24px_48px_-24px_rgba(15,23,42,0.35)]">
                 <div className="flex items-start justify-between gap-2">
                   <h4 className="min-w-0 font-display text-[15px] font-bold text-slate-900">
@@ -194,9 +255,14 @@ export default function Notes() {
                 {(n.tags || []).length > 0 && (
                   <div className="mt-3 flex flex-wrap gap-1.5">
                     {(n.tags || []).map((t) => (
-                      <span className="tag" key={t}>
+                      <button
+                        type="button"
+                        onClick={() => setTagFilter(tagFilter === t ? '' : t)}
+                        className="tag transition hover:bg-brand-50 hover:text-brand-700"
+                        key={t}
+                      >
                         #{t}
-                      </span>
+                      </button>
                     ))}
                   </div>
                 )}
@@ -207,9 +273,23 @@ export default function Notes() {
                     <button className="icon-btn" onClick={() => startEdit(n)}>
                       Sửa
                     </button>
-                    <button className="icon-btn hover:bg-rose-50 hover:text-rose-600" onClick={() => remove(n._id)}>
-                      Xoá
-                    </button>
+                    {confirmDeleteId === n._id ? (
+                      <>
+                        <button
+                          className="icon-btn bg-rose-50 text-rose-600 hover:bg-rose-100"
+                          onClick={() => remove(n._id)}
+                        >
+                          Xác nhận
+                        </button>
+                        <button className="icon-btn" onClick={() => setConfirmDeleteId('')}>
+                          Huỷ
+                        </button>
+                      </>
+                    ) : (
+                      <button className="icon-btn hover:bg-rose-50 hover:text-rose-600" onClick={() => remove(n._id)}>
+                        Xoá
+                      </button>
+                    )}
                   </div>
                 </div>
               </article>

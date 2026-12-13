@@ -89,10 +89,20 @@ async function createNextOccurrence(event) {
   return next;
 }
 
-function invalidDateMessage(data) {
+const ALLOWED_SORTS = new Set(['startAt', 'endAt', 'createdAt', 'priority', 'title']);
+
+function invalidDateMessage(data, requireRange = false) {
   for (const [key, label] of [['startAt', 'Thời gian bắt đầu'], ['endAt', 'Thời gian kết thúc']]) {
     if (data[key] !== undefined && Number.isNaN(new Date(data[key]).getTime())) {
       return `${label} không hợp lệ`;
+    }
+  }
+  if (requireRange && (!data.startAt || !data.endAt)) {
+    return 'Thiếu thời gian bắt đầu hoặc kết thúc';
+  }
+  if (data.startAt !== undefined && data.endAt !== undefined) {
+    if (new Date(data.endAt).getTime() < new Date(data.startAt).getTime()) {
+      return 'Thời gian kết thúc phải sau thời gian bắt đầu';
     }
   }
   return null;
@@ -102,6 +112,7 @@ function invalidDateMessage(data) {
 router.get('/', async (req, res, next) => {
   try {
     const { from, to, status, tag, q, sort = 'startAt' } = req.query;
+    const sortField = ALLOWED_SORTS.has(String(sort)) ? String(sort) : 'startAt';
     const filter = { userId: req.userId };
     if (from || to) {
       filter.startAt = {};
@@ -112,13 +123,13 @@ router.get('/', async (req, res, next) => {
     if (tag) filter.tags = tag;
     if (q) filter.$text = { $search: q };
 
-    const useCache = !from && !to && !q && !status && !tag;
+    const useCache = !from && !to && !q && !status && !tag && sortField === 'startAt';
     if (useCache) {
       const cached = await redisService.getCachedEvents(req.userId);
       if (cached) return res.json({ source: 'redis-cache', items: cached });
     }
 
-    const items = await Event.find(filter).sort({ [sort]: 1 }).limit(200).lean();
+    const items = await Event.find(filter).sort({ [sortField]: 1 }).limit(200).lean();
     if (useCache) await redisService.cacheEvents(req.userId, items, 120);
 
     // Khong ghi nhat ky cho thao tac doc: log chi danh cho hanh dong ghi (P0.7)
@@ -158,7 +169,10 @@ router.get('/:id', async (req, res, next) => {
 router.post('/', async (req, res, next) => {
   try {
     const data = pickEventFields(req.body);
-    const dateError = invalidDateMessage(data);
+    if (!String(data.title || '').trim()) {
+      return res.status(400).json({ error: 'Thiếu tiêu đề sự kiện' });
+    }
+    const dateError = invalidDateMessage(data, true);
     if (dateError) return res.status(400).json({ error: dateError });
 
     const event = await Event.create({ ...data, userId: req.userId });
@@ -243,6 +257,7 @@ router.patch('/:id/complete', async (req, res, next) => {
       return res.json({ event: existing, points: 0, alreadyDone: true });
     }
     await redisService.invalidateEvents(req.userId);
+    await cancelEventReminders(event);
     const points = event.priority === 'high' ? 15 : event.priority === 'low' ? 5 : 10;
     await redisService.addProductivityPoints(req.userId, points);
     await logActivity({ userId: req.userId, action: 'complete_event', targetId: String(event._id), metadata: { points } });

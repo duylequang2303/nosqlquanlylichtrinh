@@ -33,7 +33,7 @@ function parseSuggestions(text) {
     if (!m) continue;
     const [, title, d, mo, y, h, mi, reason = ''] = m;
     const startAt = new Date(Number(y), Number(mo) - 1, Number(d), Number(h), Number(mi));
-    if (Number.isNaN(startAt.getTime())) continue;
+    if (Number.isNaN(startAt.getTime()) || startAt.getTime() <= Date.now()) continue;
     // AI co the ghi nhan dang [hoc-tap] trong ly do: tach ra thanh tag cua su kien
     const tags = (reason.match(/\[([^\]]+)\]/g) || [])
       .flatMap((m) => m.slice(1, -1).split(/[,;]/))

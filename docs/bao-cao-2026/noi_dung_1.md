@@ -21,11 +21,11 @@ Các ứng dụng quản lý công việc phổ biến hiện nay thường gắ
 
 Hệ thống hướng tới người dùng cá nhân, chạy trên trình duyệt, dữ liệu của mỗi người được tách theo tài khoản. Phạm vi chức năng gồm: xác thực, sự kiện (tạo, sửa, xoá, hoàn thành, lặp lại), ghi chú gắn với sự kiện, nhắc nhở tự động, gợi ý bằng AI, thống kê hoạt động và điểm năng suất cá nhân.
 
-Phạm vi kỹ thuật gồm bốn cơ sở dữ liệu MongoDB, Redis, Cassandra và Neo4j; backend Node.js/Express; frontend React. Hệ thống không bao gồm ứng dụng di động native, không gửi email hay tin nhắn thật, không có chức năng chia sẻ lịch giữa nhiều người và không xếp hạng công khai giữa các tài khoản. Chức năng gợi ý người dùng tương tự chỉ trả về tên đăng nhập và các nhãn chung của người khác, không trả về sự kiện hay ghi chú của họ.
+Phạm vi kỹ thuật gồm bốn cơ sở dữ liệu MongoDB, Redis, Cassandra và Neo4j; backend Node.js/Express; frontend React. Hệ thống không bao gồm ứng dụng di động native, không gửi email hay tin nhắn thật, không có chức năng chia sẻ lịch giữa nhiều người và không xếp hạng công khai giữa các tài khoản. Chức năng gợi ý người dùng tương tự chỉ trả về tên đăng nhập và các nhãn chung của người khác, không trả về ghi chú hay chi tiết riêng tư của họ; tính năng gợi ý sự kiện theo đồ thị chỉ đối chiếu tiêu đề và nhãn chung giữa các sự kiện công khai trong tập dữ liệu.
 
 ##4. Đối tượng sử dụng
 
-Người dùng chính là sinh viên và người đi làm cần một công cụ nhẹ, mở nhanh, không phụ thuộc dịch vụ bên ngoài. Người dùng chỉ cần đăng nhập bằng tài khoản nội bộ, không cần liên kết mạng xã hội. Ngoài người dùng cuối, hệ thống còn có bộ lập lịch chạy nền với vai trò gửi nhắc nhở; đây là tác nhân hệ thống chứ không phải người dùng thật.
+Người dùng chính là sinh viên và người đi làm cần một công cụ nhẹ, mở nhanh, không phụ thuộc tài khoản mạng xã hội hay nhà cung cấp bên thứ ba cho luồng xác thực và lưu trữ (chỉ chức năng gợi ý AI tuỳ chọn mới gửi ngữ cảnh tóm tắt tới dịch vụ mô hình bên ngoài). Người dùng đăng nhập bằng tài khoản nội bộ. Ngoài người dùng cuối, hệ thống còn có bộ lập lịch chạy nền với vai trò xử lý nhắc nhở đến hạn; đây là tác nhân hệ thống chứ không phải người dùng thật.
 
 ##5. Phương pháp thực hiện
 
@@ -49,7 +49,7 @@ Từ khảo sát sử dụng thực tế, đồ án xác định các yêu cầu
 
 - Tạo sự kiện nhanh, chỉ cần tên và thời gian; các trường phụ như địa điểm, nhắc trước, nhãn để trong phần tuỳ chọn.
 - Sự kiện có mức ưu tiên và trạng thái, phân biệt rõ việc đang làm, đã xong và quá hạn.
-- Việc lặp lại theo ngày hoặc theo tuần; khi hoàn thành một lần thì lần kế tiếp được tạo tự động.
+- Việc lặp lại theo ngày, theo tuần hoặc theo tháng; khi hoàn thành một lần thì lần kế tiếp được tạo tự động.
 - Ghi chú gắn với sự kiện cụ thể, có ghim lên đầu danh sách.
 - Nhắc nhở do hệ thống tự gửi, không phụ thuộc việc người dùng mở trình duyệt.
 - Gợi ý công việc dựa trên sở thích, có thể thêm hàng loạt vào lịch.
@@ -75,11 +75,11 @@ Cần lưu ý NoSQL không có nghĩa là "không có lược đồ". Lược đ
 
 ##2.2. Định lý CAP và mô hình BASE
 
-Định lý CAP phát biểu rằng một hệ phân tán chỉ có thể bảo đảm đồng thời hai trong ba tính chất: nhất quán (Consistency), sẵn sàng (Availability) và chịu phân vùng (Partition tolerance). Trong thực tế, phân vùng mạng là điều không thể tránh, nên lựa chọn thực sự là giữa nhất quán và sẵn sàng.
+Định lý CAP phát biểu rằng khi xảy ra phân vùng mạng (Partition tolerance), một hệ phân tán phải đánh đổi giữa tính nhất quán (Consistency) và độ sẵn sàng (Availability). Vì phân vùng mạng là điều không thể tránh trong thực tế, các hệ thống thường chọn ưu tiên nhất quán (CP) hoặc sẵn sàng (AP) tuỳ loại thao tác.
 
-Bốn hệ trong đồ án nằm ở các điểm khác nhau trên phổ này. MongoDB hướng tới nhất quán mạnh trong một replica set. Redis ưu tiên tốc độ và độ sẵn sàng, chấp nhận mất mát nhỏ khi sự cố. Cassandra chọn sẵn sàng và chịu phân vùng, dùng nhất quán điều chỉnh được theo mức. Neo4j là hệ giao dịch, ưu tiên tính nhất quán của các quan hệ. Sự khác biệt này chính là lý do phải phân vai rõ ràng: dữ liệu nào cần đúng tuyệt đối thì giao cho hệ coi trọng nhất quán.
+Bốn hệ trong đồ án nằm ở các điểm khác nhau trên phổ này. MongoDB hướng tới nhất quán mạnh trong một replica set. Redis ưu tiên tốc độ và độ sẵn sàng, chấp nhận mất mát nhỏ khi sự cố nếu không bật ghi đĩa đồng bộ. Cassandra chọn sẵn sàng và chịu phân vùng, dùng nhất quán điều chỉnh được theo mức. Neo4j là hệ giao dịch, ưu tiên tính nhất quán của các quan hệ. Sự khác biệt này chính là lý do phải phân vai rõ ràng: dữ liệu nào cần đúng tuyệt đối thì giao cho hệ coi trọng nhất quán.
 
-Mô hình BASE (Basically Available, Soft state, Eventually consistent) mô tả cách các hệ này vận hành: luôn sẵn sàng ở mức cơ bản, trạng thái có thể thay đổi theo thời gian và cuối cùng sẽ hội tụ về một giá trị thống nhất. Với nhật ký hoạt động và bộ đếm, hội tụ cuối cùng là đủ; với sự kiện và tài khoản thì cần đọc được dữ liệu vừa ghi.
+Mô hình BASE (Basically Available, Soft state, Eventually consistent) mô tả cách các hệ ưu tiên sẵn sàng vận hành: luôn sẵn sàng ở mức cơ bản, trạng thái có thể thay đổi theo thời gian và cuối cùng đạt trạng thái nhất quán cuối cùng (eventual consistency). Với nhật ký hoạt động và bộ đếm, nhất quán cuối cùng là đủ; với sự kiện và tài khoản thì cần đọc được dữ liệu vừa ghi.
 
 ##2.3. Bốn mô hình dữ liệu NoSQL
 
@@ -143,7 +143,7 @@ Bảng 3.1 liệt kê các yêu cầu chức năng ở mức người dùng, kè
 | FR-06 | Sửa sự kiện | Cập nhật các trường cho phép | Cao |
 | FR-07 | Xoá sự kiện | Xoá sau khi người dùng xác nhận | Cao |
 | FR-08 | Hoàn thành sự kiện | Đổi trạng thái, cộng điểm một lần | Cao |
-| FR-09 | Lặp lại | Tự tạo lần kế tiếp theo ngày hoặc tuần | Trung bình |
+| FR-09 | Lặp lại | Tự tạo lần kế tiếp theo ngày, tuần hoặc tháng | Trung bình |
 | FR-10 | Ghi chú | Tạo, sửa, xoá, ghim ghi chú gắn sự kiện | Trung bình |
 | FR-11 | Nhắc nhở | Tự gửi nhắc trước giờ bắt đầu | Cao |
 | FR-12 | Gợi ý bằng AI | Sinh danh sách việc làm kèm lý do và nhãn | Cao |
@@ -157,7 +157,7 @@ Bảng 3.1 liệt kê các yêu cầu chức năng ở mức người dùng, kè
 !TAB Bảng 3.2. Danh sách yêu cầu phi chức năng
 | Mã | Yêu cầu | Tiêu chí đo |
 | NFR-01 | Hiệu năng đọc | Danh sách sự kiện trả về dưới 300 ms khi đã có bộ nhớ đệm |
-| NFR-02 | Hiệu năng gợi ý | Một yêu cầu AI hoàn tất dưới 15 giây, có thời gian chờ |
+| NFR-02 | Hiệu năng gợi ý | Một yêu cầu AI hoàn tất dưới 30 giây (ngưỡng timeout), thực tế đạt 2–3 giây |
 | NFR-03 | Bảo mật | Mật khẩu băm bằng bcrypt, API riêng tư yêu cầu JWT |
 | NFR-04 | Cô lập dữ liệu | Mọi truy vấn đều lọc theo mã người dùng từ token |
 | NFR-05 | Tin cậy | Nhắc nhở không gửi trùng khi có nhiều tiến trình |
@@ -193,7 +193,7 @@ Nguyên tắc thiết kế là backend là nơi duy nhất biết cả bốn cơ
 
 ##3.5. Thiết kế lưu trữ MongoDB
 
-MongoDB lưu ba bộ sưu tập: người dùng, sự kiện và ghi chú. Mỗi bộ sưu tập có chỉ mục riêng phục vụ truy vấn chính. Bảng 3.4 mô tả cấu trúc tài liệu sự kiện.
+MongoDB lưu ba bộ sưu tập: `users` (tài khoản với `_id`, `username`, `email`, `passwordHash`, `fullName`, `avatarUrl`, `timezone`, `settings`, `tags`, `createdAt`, `updatedAt`), `events` (sự kiện) và `notes` (ghi chú). Mỗi bộ sưu tập có chỉ mục riêng phục vụ truy vấn chính. Bảng 3.4 mô tả cấu trúc tài liệu sự kiện; trong đó một số trường tuỳ chọn mở rộng như `categoryId`, `checklist`, `attachments` (ở `events`) và `mood`, `images` (ở `notes`) được khai báo sẵn trong lược đồ Mongoose để minh hoạ khả năng mở rộng tài liệu linh hoạt và giữ dự phòng cho phát triển sau.
 
 !TAB Bảng 3.4. Cấu trúc tài liệu sự kiện trong MongoDB
 | Trường | Kiểu | Bắt buộc | Ghi chú |
@@ -231,17 +231,17 @@ Ghi chú có các trường title, content, eventId (có thể rỗng), pinned v
 | images | [String] | Không | Đường dẫn ảnh |
 | createdAt, updatedAt | Date | Có | Do mongoose tự sinh |
 
-Các chỉ mục được đặt theo truy vấn thực tế, không đặt tràn lan. Bảng 3.6 liệt kê chỉ mục và lý do.
+Các chỉ mục được đặt theo nhu cầu truy vấn và ràng buộc duy nhất (trong đó một số chỉ mục đơn được Mongoose tạo theo khai báo `index: true` bên cạnh chỉ mục ghép `userId + startAt`). Bảng 3.6 liệt kê các chỉ mục và mục đích.
 
 !TAB Bảng 3.6. Chỉ mục MongoDB và mục đích
 | Bộ sưu tập | Chỉ mục | Mục đích |
-| users | username (unique) | Chặn trùng tên đăng nhập |
-| users | email (unique) | Chặn trùng email |
-| events | userId + startAt | Lọc theo khoảng thời gian của một người |
-| events | title + description (text) | Tìm kiếm toàn văn |
-| events | tags | Lọc theo nhãn |
-| notes | eventId | Lấy ghi chú của một sự kiện |
-| notes | title + content (text) | Tìm kiếm ghi chú |
+| users | username (unique), email (unique) | Chặn trùng tên đăng nhập và email khi đăng ký |
+| events | userId, startAt, categoryId | Chỉ mục đơn phục vụ lọc nhanh theo từng trường |
+| events | userId + startAt | Lọc theo khoảng thời gian của một người dùng |
+| events | title + description (text) | Tìm kiếm toàn văn sự kiện |
+| events | tags | Lọc sự kiện theo nhãn |
+| notes | userId, eventId, tags | Lọc ghi chú theo chủ sở hữu, sự kiện gắn kèm và nhãn |
+| notes | title + content (text) | Tìm kiếm toàn văn ghi chú |
 
 ##3.6. Thiết kế lưu trữ Redis
 
@@ -274,7 +274,7 @@ Hình 3.4 minh hoạ cách dữ liệu được phân bố và cách truy vấn 
 
 !FIG hinh/hinh_07_cassandra_khoa.png | Hình 3.4. Phân vùng và khoá truy vấn của Cassandra
 
-Việc chọn (user_id, year_month) làm khoá phân vùng có một đánh đổi: một người dùng rất tích cực có thể tạo phân vùng lớn. Với quy mô đồ án, một tháng hoạt động của một người chỉ vài trăm dòng nên hoàn toàn phù hợp. Thêm tháng vào khoá phân vùng chính là cách giới hạn kích thước phân vùng ngay từ đầu. Ngược lại, nếu lược bỏ cột tháng và chỉ phân vùng theo user_id, phân vùng của người dùng lâu năm sẽ phình to theo thời gian.
+Việc chọn `(user_id, year_month)` làm khoá phân vùng cho `activity_logs` giúp chặn kích thước phân vùng theo từng tháng; với quy mô đồ án, một tháng hoạt động chỉ vài trăm dòng nên rất gọn. Với `activity_by_action`, khoá phân vùng `(user_id, action)` gom nhật ký theo loại hành động và sắp xếp theo `year_month DESC, event_time DESC` để lọc nhanh. Còn `daily_activity_stats` và `login_logs` dùng `user_id` làm khoá phân vùng vì `daily_activity_stats` chỉ lưu một dòng đếm cho mỗi cặp `(day, action)`, còn các bảng nhật ký (`activity_logs`, `activity_by_action`, `login_logs`) đều đặt TTL 90 ngày (`default_time_to_live = 7776000`) để dữ liệu cũ tự hết hạn và không phình phân vùng theo thời gian.
 
 ##3.8. Thiết kế lưu trữ Neo4j
 
@@ -335,11 +335,11 @@ Khi người dùng gửi form, frontend kiểm tra nhanh các trường bắt bu
 
 ##3.12. Luồng nhắc nhở
 
-Bộ lập lịch chạy mỗi phút bằng `cron.schedule('* * * * *', ...)`. Lớp xử lý gọi `acquireLock('reminder-job', 25)`: lệnh tải được cấp khoá thì tiếp tục, nếu không lấy được khoá thì bỏ qua lượt này để tránh hai tiến trình cùng xử lý. Sau đó nó đọc các nhắc đến hạn bằng `ZRANGEBYSCORE reminders:due 0 now`; phần tử thiếu hoặc hỏng payload sẽ bị xoá khỏi hàng đợi ngay để cron không kẹt. Nhắc hợp lệ được ghi log rồi xoá bằng `ZREM + DEL`. Khoá không được xoá tay ở cuối lượt: nó tự hết hạn sau 25 giây, ngắn hơn chu kỳ một phút.
+Bộ lập lịch chạy mỗi phút bằng `cron.schedule('* * * * *', ...)`. Lớp xử lý gọi `acquireLock('reminder-job', 25)`: nếu nhận được khoá thì tiếp tục, ngược lại bỏ qua lượt này để tránh hai tiến trình cùng xử lý. Trong lượt chạy, nhắc đến hạn được lấy bằng script Lua `CLAIM_DUE_SCRIPT` (`ZRANGEBYSCORE + ZREM + GET + DEL` nguyên tử) trên `reminders:due` nên mỗi nhắc chỉ được cấp cho đúng một tiến trình; phần tử thiếu payload cũng được loại khỏi hàng đợi ngay lúc claim. Trong lúc xử lý, bộ đếm heartbeat gia hạn khoá mỗi 10 giây bằng `extendLock` nếu lượt chạy kéo dài, và khoá luôn được giải phóng trong khối `finally` (TTL 25 giây đóng vai trò hết hạn dự phòng nếu tiến trình dừng đột ngột). Khi người dùng sửa hoặc xoá sự kiện, backend huỷ các nhắc cũ trong Redis trước khi đặt lịch mới.
 
 !FIG hinh/hinh_05_luong_nhac_nho.png | Hình 3.7. Luồng xử lý nhắc nhở của bộ lập lịch
 
-Trong phạm vi đồ án, hành động "gửi" được hiện thực là ghi nhật ký và tạo bản ghi nhắc nhở để giao diện hiển thị. Việc gửi email hoặc tin nhắn thật được để lại như hướng phát triển, vì cần tài khoản dịch vụ và cấu hình bảo mật ngoài phạm vi môn học.
+Trong phạm vi đồ án, hành động "gửi" được hiện thực là ghi nhật ký `reminder_sent` vào Cassandra và đánh dấu trạng thái đã nhắc để tra cứu trên lịch sử/giao diện. Việc gửi email hoặc tin nhắn đẩy thật được để lại như hướng phát triển, vì cần tài khoản dịch vụ bên ngoài ngoài phạm vi môn học.
 
 ##3.13. Luồng gợi ý bằng AI
 

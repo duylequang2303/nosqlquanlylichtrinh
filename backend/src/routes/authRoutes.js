@@ -36,7 +36,10 @@ router.post('/register', async (req, res, next) => {
 
 router.post('/login', async (req, res, next) => {
   try {
-    const { username, password } = req.body;
+    const { username, password } = req.body || {};
+    if (!username || !password) {
+      return res.status(400).json({ error: 'Thiếu tên đăng nhập hoặc mật khẩu' });
+    }
     const ip = req.ip || null;
     const device = (req.headers['user-agent'] || '').slice(0, 200) || null;
     const user = await User.findOne({ $or: [{ username }, { email: username }] });
@@ -92,7 +95,8 @@ router.get('/me', requireAuth, async (req, res, next) => {
 // ---- OTP (Redis TTL) ----
 router.post('/otp/request', async (req, res, next) => {
   try {
-    const { email } = req.body;
+    const email = String(req.body?.email || '').trim();
+    if (!email) return res.status(400).json({ error: 'Thiếu email' });
     const code = String(Math.floor(100000 + Math.random() * 900000));
     await redisService.setOtp(email, code, 300);
     // TODO: gui email that. Chua co kenh gui: chi in ma khi duoc bat tuong minh.
@@ -107,7 +111,9 @@ router.post('/otp/request', async (req, res, next) => {
 
 router.post('/otp/verify', async (req, res, next) => {
   try {
-    const { email, code } = req.body;
+    const email = String(req.body?.email || '').trim();
+    const code = String(req.body?.code || '').trim();
+    if (!email || !code) return res.status(400).json({ error: 'Thiếu email hoặc mã OTP' });
     const ok = await redisService.verifyOtp(email, code);
     if (!ok) return res.status(400).json({ error: 'Mã OTP không đúng hoặc đã hết hạn' });
     await redisService.deleteOtp(email);

@@ -1,4 +1,4 @@
-import { v4 as uuidv4 } from 'uuid';
+import Event from '../models/Event.js';
 import redisService from './redisService.js';
 import { logActivity } from './cassandraService.js';
 
@@ -57,14 +57,29 @@ export async function processDueReminders(now = new Date()) {
       }
 
       try {
-        // TODO: tich hop kenh gui that (email/push/sms). Hien ghi log mo phong.
+        // TODO: tich hop kenh gui that (email/push/sms). Hien ghi log va danh dau trang thai da nhac.
         console.log(`[REMINDER] -> user=${payload.userId} "${payload.title}" (truoc ${payload.minutesBefore}p)`);
+        const ev = await Event.findOne({ _id: payload.eventId, userId: payload.userId });
+        if (ev && Array.isArray(ev.reminders)) {
+          let changed = false;
+          for (const r of ev.reminders) {
+            if (r.minutesBefore === payload.minutesBefore) {
+              r.sent = true;
+              r.sentAt = new Date();
+              changed = true;
+            }
+          }
+          if (changed) {
+            await ev.save();
+            await redisService.invalidateEvents(payload.userId);
+          }
+        }
 
         await logActivity({
           userId: payload.userId,
           action: 'reminder_sent',
           targetId: payload.eventId,
-          metadata: { channel: payload.channel, title: payload.title },
+          metadata: { channel: payload.channel, title: payload.title, minutesBefore: payload.minutesBefore },
         });
       } catch (err) {
         console.error('[REMINDER] loi ghi nhat ky', item.id, err.message);

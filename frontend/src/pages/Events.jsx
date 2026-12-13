@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import api from '../services/api.js';
 import { dinhDangNgay, giaTriNhap } from '../lib/format.js';
-import { EmptyState, ErrorAlert, Field, Icon, icons } from '../components/ui.jsx';
+import { EmptyState, ErrorAlert, Field, Icon, TagSelector, icons } from '../components/ui.jsx';
 
 const emptyForm = {
   title: '',
@@ -9,7 +9,7 @@ const emptyForm = {
   location: '',
   startAt: '',
   endAt: '',
-  tags: '',
+  tags: [],
   priority: 'medium',
   reminderMinutes: 30,
   recurrence: 'none',
@@ -42,8 +42,10 @@ export default function Events() {
   const [showExtra, setShowExtra] = useState(false);
   const [statusFilter, setStatusFilter] = useState('all');
   const [priorityFilter, setPriorityFilter] = useState('');
+  const [searchQuery, setSearchQuery] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [confirmDeleteId, setConfirmDeleteId] = useState('');
 
   async function load() {
     try {
@@ -86,7 +88,7 @@ export default function Events() {
       location: ev.location || '',
       startAt: giaTriNhap(ev.startAt),
       endAt: giaTriNhap(ev.endAt),
-      tags: (ev.tags || []).join(', '),
+      tags: Array.isArray(ev.tags) ? ev.tags : [],
       priority: ev.priority || 'medium',
       reminderMinutes: ev.reminders?.[0]?.minutesBefore ?? 30,
       recurrence: ev.recurrence?.rule || 'none',
@@ -111,18 +113,19 @@ export default function Events() {
     }
     const start = new Date(form.startAt);
     const end = form.endAt ? new Date(form.endAt) : start;
+    if (end.getTime() < start.getTime()) {
+      setError('Thời gian kết thúc phải sau thời gian bắt đầu');
+      return;
+    }
     const payload = {
       title: form.title,
       description: form.description,
       location: form.location,
       startAt: start.toISOString(),
       endAt: end.toISOString(),
-      tags: form.tags
-        .split(',')
-        .map((t) => t.trim())
-        .filter(Boolean),
+      tags: Array.isArray(form.tags) ? form.tags : [],
       priority: form.priority,
-      reminders: [{ minutesBefore: Number(form.reminderMinutes), channel: 'push' }],
+      reminders: [{ minutesBefore: Math.max(0, Number(form.reminderMinutes) || 0), channel: 'push' }],
       recurrence: { rule: form.recurrence },
     };
     try {
@@ -145,9 +148,13 @@ export default function Events() {
   }
 
   async function remove(id) {
-    if (!window.confirm('Xoá sự kiện này?')) return;
+    if (confirmDeleteId !== id) {
+      setConfirmDeleteId(id);
+      return;
+    }
     try {
       await api.deleteEvent(id);
+      setConfirmDeleteId('');
       if (editingId === id) closeModal();
       load();
     } catch (err) {
@@ -158,6 +165,7 @@ export default function Events() {
   function resetFilters() {
     setStatusFilter('all');
     setPriorityFilter('');
+    setSearchQuery('');
   }
 
   const byStatus = Object.fromEntries((stats?.byStatus || []).map((s) => [s._id, s.count]));
@@ -166,12 +174,18 @@ export default function Events() {
   const pendingCount = byStatus.pending ?? items.length - fallbackDone;
   const counts = { all: doneCount + pendingCount, pending: pendingCount, done: doneCount };
 
+  const qLower = searchQuery.trim().toLowerCase();
   const filtered = items.filter((ev) => {
     const statusOk =
       statusFilter === 'all' ||
       (statusFilter === 'pending' ? ev.status !== 'done' : ev.status === 'done');
     const priorityOk = !priorityFilter || (ev.priority || 'medium') === priorityFilter;
-    return statusOk && priorityOk;
+    const queryOk =
+      !qLower ||
+      (ev.title || '').toLowerCase().includes(qLower) ||
+      (ev.description || '').toLowerCase().includes(qLower) ||
+      (ev.tags || []).some((t) => t.toLowerCase().includes(qLower));
+    return statusOk && priorityOk && queryOk;
   });
 
   const now = Date.now();
@@ -218,7 +232,15 @@ export default function Events() {
           ))}
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            type="search"
+            className="input h-10 w-44 sm:w-52"
+            placeholder="Tìm sự kiện, nhãn…"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            aria-label="Tìm kiếm sự kiện"
+          />
           <span className="relative">
             <select
               className="select h-10 w-auto pr-9"
@@ -345,13 +367,28 @@ export default function Events() {
                     {icons.pencil}
                     Sửa
                   </button>
-                  <button
-                    className="icon-btn ml-auto hover:bg-rose-50 hover:text-rose-600"
-                    onClick={() => remove(ev._id)}
-                  >
-                    {icons.trash}
-                    Xoá
-                  </button>
+                  {confirmDeleteId === ev._id ? (
+                    <div className="ml-auto flex items-center gap-1">
+                      <button
+                        className="icon-btn bg-rose-50 text-rose-600 hover:bg-rose-100"
+                        onClick={() => remove(ev._id)}
+                      >
+                        {icons.trash}
+                        Xác nhận xoá
+                      </button>
+                      <button className="icon-btn" onClick={() => setConfirmDeleteId('')}>
+                        Huỷ
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      className="icon-btn ml-auto hover:bg-rose-50 hover:text-rose-600"
+                      onClick={() => remove(ev._id)}
+                    >
+                      {icons.trash}
+                      Xoá
+                    </button>
+                  )}
                 </footer>
               </article>
             );
@@ -468,14 +505,14 @@ export default function Events() {
                       onChange={(e) => setForm({ ...form, location: e.target.value })}
                     />
                   </Field>
-                  <Field label="Nhãn">
-                    <input
-                      className="input"
-                      placeholder="hoc-tap, cong-viec"
-                      value={form.tags}
-                      onChange={(e) => setForm({ ...form, tags: e.target.value })}
+                  <div className="sm:col-span-2">
+                    <span className="field-label">Nhãn (bấm để chọn)</span>
+                    <TagSelector
+                      selected={form.tags}
+                      available={Array.from(new Set(items.flatMap((ev) => ev.tags || [])))}
+                      onChange={(nextTags) => setForm({ ...form, tags: nextTags })}
                     />
-                  </Field>
+                  </div>
                   <Field label="Nhắc trước (phút)">
                     <input
                       className="input"
