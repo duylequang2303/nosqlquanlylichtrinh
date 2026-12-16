@@ -1,6 +1,6 @@
 # HƯỚNG DẪN CHỤP ẢNH MINH CHỨNG
 
-Tài liệu này ghi cách chụp lại 16 ảnh minh chứng cho Chương 5 và Chương 6 bằng trình duyệt headless. Cả 16 ảnh đã chụp xong và nằm trong `docs/anh/` (`hinh-5-1.png` đến `hinh-5-10.png`, `hinh-6-1.png` đến `hinh-6-6.png`). Danh sách từng ảnh nằm trong `docs/anh/danh-sach-anh.md`.
+Tài liệu này ghi cách chụp lại 16 ảnh minh chứng cho Chương 5 và Chương 6 bằng trình duyệt headless. Các mục 3–18 xếp theo thứ tự chụp, không theo số hình. Cả 16 ảnh đã chụp xong và nằm trong `docs/anh/` (`hinh-5-1.png` đến `hinh-5-10.png`, `hinh-6-1.png` đến `hinh-6-6.png`). Danh sách từng ảnh nằm trong `docs/anh/danh-sach-anh.md`.
 
 ### Chụp lại bằng script
 
@@ -46,12 +46,12 @@ Ghi chú cài Compass: máy chủ tải AppImage chính thức trả HTTP 403; b
 | Hình 5.1 | mongo-express | `mongodb://localhost:27017/schedule_reminder` | 4 phút |
 | Hình 5.2 | mongo-express | như trên | 4 phút |
 | Hình 5.3 | mongo-express | như trên | 4 phút |
-| Hình 5.4 | mongo-express | như trên | 5 phút |
-| Hình 5.5 | RedisInsight | `http://localhost:8001` | 4 phút |
-| Hình 5.6 | RedisInsight | `http://localhost:8001` | 3 phút |
-| Hình 5.7 | Kassandra | `http://localhost:8002` | 4 phút |
-| Hình 5.8 | Kassandra | `http://localhost:8002` | 4 phút |
-| Hình 5.9 | Neo4j Browser | `http://localhost:7474` | 4 phút |
+| Hình 5.4 | RedisInsight | `http://localhost:8001` | 3 phút |
+| Hình 5.5 | Kassandra | `http://localhost:8002` | 4 phút |
+| Hình 5.6 | Neo4j Browser | `http://localhost:7474` | 4 phút |
+| Hình 5.7 | mongo-express | như trên | 4 phút |
+| Hình 5.8 | RedisInsight | `http://localhost:8001` | 4 phút |
+| Hình 5.9 | Kassandra | `http://localhost:8002` | 4 phút |
 | Hình 5.10 | Neo4j Browser | `http://localhost:7474` | 4 phút |
 | Hình 6.1 | Frontend React | `http://127.0.0.1:5173` | 2 phút |
 | Hình 6.2 | mongo-express | `mongodb://localhost:27017/schedule_reminder` | 3 phút |
@@ -141,28 +141,15 @@ db.events.find(
 - Cần thấy: 2 dòng "Ôn tập nhóm NoSQL" điểm 0.625 và "Họp nhóm đồ án NoSQL" điểm 0.6.
 - Tên file: `hinh-5-3.png`.
 
-## 6. Hình 5.4 — Explain có index và không index
+## 6. Hình 5.7 — Danh sách index của collection `events`
 
 - Công cụ: mongo-express ở `http://127.0.0.1:8083` (đăng nhập bằng tài khoản trong `.env.example`).
 - Kết nối: `mongodb://localhost:27017/schedule_reminder`.
-- Chạy câu có index trong MongoSH:
-
-```javascript
-const q = {
-  userId: "6b101321e1a14d7b8da5af50",
-  startAt: {
-    $gte: ISODate("2026-12-01T00:00:00Z"),
-    $lte: ISODate("2026-12-31T23:59:59Z")
-  }
-};
-db.events.find(q).sort({ startAt: 1 }).explain("executionStats")
-```
-
-- Cần thấy: `IXSCAN`, `indexName: userId_1_startAt_1`, `docsExamined: 3`, `keysExamined: 3`.
-- Chụp thêm cửa sổ Indexes nếu muốn thấy index `userId_1_startAt_1`.
+- Mở collection `events`, cuộn xuống mục Indexes.
+- Cần thấy: 7 index, gồm `userId_1_startAt_1`, `title_text_description_text`, `tags_1`.
 - Tên file: `hinh-5-4.png`.
 
-## 7. Hình 5.5 — TTL của phiên Redis
+## 7. Hình 5.8 — TTL của phiên Redis
 
 - Công cụ: RedisInsight.
 - Kết nối: mở `http://localhost:8001`, bấm Add Redis Database.
@@ -183,7 +170,7 @@ PTTL <key>
 - Cần thấy: danh sách key `session:*`, TTL khoảng 80.000–86.400 giây. Nên thấy cả key `leaderboard:productivity`.
 - Tên file: `hinh-5-5.png`.
 
-## 8. Hình 5.6 — Bảng xếp hạng trên RedisInsight
+## 8. Hình 5.4 — Bảng xếp hạng trên RedisInsight
 
 - Công cụ: RedisInsight.
 - Kết nối: host `redis`, port `6379`.
@@ -196,7 +183,7 @@ ZREVRANGE leaderboard:productivity 0 4 WITHSCORES
 - Cần thấy: `chi` 140, `an` 120, `binh` 95. Có thể mở dạng Sorted Set để thấy score.
 - Tên file: `hinh-5-6.png`.
 
-## 9. Hình 5.7 — Năm hoạt động mới nhất trên Kassandra
+## 9. Hình 5.5 — Năm hoạt động mới nhất trên Kassandra
 
 - Công cụ: Kassandra.
 - Kết nối: mở `http://localhost:8002`, bấm tạo connection mới.
@@ -211,10 +198,10 @@ WHERE user_id = '6b101321e1a14d7b8da5af50'
 LIMIT 5;
 ```
 
-- Cần thấy: 5 dòng mới nhất, gồm các lần `login` và `logout` ngày 11/12/2026.
+- Cần thấy: 5 dòng mới nhất, gồm các lần `login` và `delete_event` ngày 11/12/2026.
 - Tên file: `hinh-5-7.png`.
 
-## 10. Hình 5.8 — TTL Cassandra
+## 10. Hình 5.9 — TTL Cassandra
 
 - Công cụ: Kassandra.
 - Kết nối: host `cassandra`, port `9042`, datacenter `datacenter1`.
@@ -229,7 +216,7 @@ WHERE keyspace_name = 'schedule_reminder';
 - Cần thấy: `activity_logs` 7776000, `activity_by_action` 7776000, `login_logs` 7776000, `daily_activity_stats` 0.
 - Tên file: `hinh-5-8.png`.
 
-## 11. Hình 5.9 — Đồ thị sự kiện của `an`
+## 11. Hình 5.6 — Đồ thị sự kiện của `an`
 
 - Công cụ: Neo4j Browser.
 - Kết nối: mở `http://localhost:7474`. Connect URL `bolt://localhost:7687`, username `neo4j`, password `password123`, database `neo4j`.
@@ -323,7 +310,7 @@ Lý do thay: code **không có màn hình thống kê sự kiện**. API `/api/e
 
 ## 19. Hai ảnh không có màn hình tương ứng
 
-**Bảng 1. Hai ảnh cần thay nội dung**
+**Bảng 19.1. Hai ảnh cần thay nội dung**
 
 | Hình gốc | Vấn đề | Cách thay đã chọn |
 |---|---|---|

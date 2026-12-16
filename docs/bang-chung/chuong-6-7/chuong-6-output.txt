@@ -1,0 +1,56 @@
+===== health qua Vite proxy =====
+{"status":"ok","service":"schedule-reminder-backend","time":"2026-12-11T06:20:29.977700737Z"}
+HTTP 200
+===== events =====
+{"source":"mongodb","items":[{"userId":"6b101321e1a14d7b8da5af50","title":"Họp nhóm đồ án NoSQL","description":"Thảo luận SRS và Database Model","location":"Thư viện trường","startAt":"2026-12-04T04:29:53.323Z","endAt":"2026-12-04T05:29:53.323Z","allDay":false,"categoryId":null,"tags":["cong-viec","hoc-tap"],"priority":"high","status":"pending","recurrence":{"rule":"none","until":null},"reminders":[{"minutesBefore":30,"channel":"push","sent":false,"sentAt":null}],"checklist":[{"text":"Chuẩn bị SRS","done":false}],"attachments":[],"createdAt":"2026-12-03T04:29:53.350Z","updatedAt":"2026-12-03T04:29:53.350Z","_id":"6b10f04156f92a5aeddb5f41"},{"userId":"6b101321e1a14d7b8da5af50","title":"Đi bộ buổi sáng","description":"","location":"Công viên","startAt":"2026-12-05T04:29:53.323Z","endAt":"2026-12-05T04:59:53.323Z","allDay":false,"categoryId":null,"tags":["the-thao","suc-khoe"],"priority":"low","status":"pending","recurrence":{"rule":"none","until":null},"reminders":[{"minutesBefore":15,"channel":"push","sent":false,"sentAt":null}],"checklist":[],"attachments":[],"createdAt":"2026-12-03T04:29:53.351Z","updatedAt":"2026-12-03T04:29:53.351Z","_id":"6b10f04156f92a5aeddb5f43"},{"userId":"6b101321e1a14d7b8da5af50","title":"Ôn thi cuối kỳ","description":"","location":"Nhà","startAt":"2026-12-06T04:29:53.323Z","endAt":"2026-12-06T06:29:53.323Z","allDay":false,"categoryId":null,"tags":["hoc-tap"],"priority":"high","status":"pending","recurrence":{"rule":"none","until":null},"reminders":[{"minutesBefore":60,"channel":"push","sent":false,"sentAt":null},{"minutesBefore":10,"channel":"email","sent":false,"sentAt":null}],"checklist":[],"attachments":[],"createdAt":"2026-12-03T04:29:53.351Z","updatedAt":"2026-12-03T04:29:53.351Z","_id":"6b10f04156f92a5aeddb5f44"}]}
+HTTP 200
+===== notes =====
+[{"userId":"6b101321e1a14d7b8da5af50","eventId":"6b10f04156f92a5aeddb5f41","title":"Ý tưởng đồ án","content":"Dùng MongoDB cho dữ liệu chính, Redis làm cache, Cassandra ghi log, Neo4j gợi ý.","mood":"","tags":["hoc-tap"],"pinned":true,"images":[],"createdAt":"2026-12-03T04:29:53.357Z","updatedAt":"2026-12-03T04:29:53.357Z","_id":"6b10f04156f92a5aeddb5f48"}]
+HTTP 200
+===== suggest-events =====
+[{"eventId":"6b10f04156f92a5aeddb5f5b","title":"Ôn tập nhóm NoSQL","matchedTags":["hoc-tap"],"score":1},{"eventId":"6b10f04156f92a5aeddb5f52","title":"Chuẩn bị bài thuyết trình","matchedTags":["hoc-tap"],"score":1},{"eventId":"6b10f04156f92a5aeddb5f51","title":"Họp câu lạc bộ học tập","matchedTags":["hoc-tap"],"score":1}]
+HTTP 200
+===== logs history =====
+[{"user_id":"6b101321e1a14d7b8da5af50","event_time":"2026-12-11T06:20:29.947Z","action":"login","target_id":null,"metadata":null},{"user_id":"6b101321e1a14d7b8da5af50","event_time":"2026-12-11T06:17:29.209Z","action":"login","target_id":null,"metadata":null},{"user_id":"6b101321e1a14d7b8da5af50","event_time":"2026-12-11T05:05:15.865Z","action":"login","target_id":null,"metadata":null}]
+HTTP 200
+===== leaderboard =====
+[{"userId":"6b10efd9cf6f325fedf90c12","points":140,"username":"chi","displayName":"Lê Thị Chi"},{"userId":"6b101321e1a14d7b8da5af50","points":120,"username":"an","displayName":"Nguyễn Văn An"},{"userId":"6b10efd9cf6f325fedf90c05","points":95,"username":"binh","displayName":"Trần Thị Bình"}]
+HTTP 200
+===== events stats =====
+{"byStatus":[{"_id":"pending","count":3}],"byPriority":[{"_id":"low","count":1},{"_id":"high","count":2}]}
+HTTP 200
+===== khong token -> 401 =====
+HTTP 401
+===== user goi admin -> 403 =====
+HTTP 403
+===== WebSocket handshake =====
+HTTP/1.1 101 
+Vary: Origin
+Vary: Access-Control-Request-Method
+Vary: Access-Control-Request-Headers
+Upgrade: websocket
+Connection: upgrade
+Sec-WebSocket-Accept: s3pPLMBiTxaQ9kYGzzhZRbK+xOo=
+X-Content-Type-Options: nosniff
+X-XSS-Protection: 0
+Cache-Control: no-cache, no-store, max-age=0, must-revalidate
+Pragma: no-cache
+Expires: 0
+X-Frame-Options: DENY
+Date: Fri, 11 Dec 2026 06:20:30 GMT
+
+
+===== events lan 1 (cache) =====
+{"source":"mongodb","items":[{"userId":"6b101321e1a14d7b8da5af50","title":"Họp
+===== events lan 2 (cache) =====
+{"items":[{"userId":"6b101321e1a14d7b8da5af50","title":"Họp nhóm đồ án No
+===== tim kiem q=NoSQL =====
+{"source":"mongodb","items":[{"userId":"6b101321e1a14d7b8da5af50","title":"Họp nhóm đồ án NoSQL","description":"Thảo luận SRS và Database Model","lo
+===== similar-users =====
+[{"userId":"6b10efd9cf6f325fedf90c12","username":"chi","commonTags":["hoc-tap"],"common":1},{"userId":"6b10efd9cf6f325fedf90c05","username":"binh","commonTags":["hoc-tap"],"common":1}]
+===== daily-stats =====
+[{"day":"2026-12-02","count":76},{"day":"2026-12-03","count":47},{"day":"2026-12-11","count":22}]
+===== cache sau khi xoa key =====
+lan 1: "source":"mongodb"
+lan 2: "source":"redis-cache"
+TTL cache: 120
